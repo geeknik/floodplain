@@ -106,16 +106,16 @@ class TestOfficeParser(unittest.TestCase):
         resource.getrlimit.return_value = (-1, -1)
 
         with mock.patch.dict(sys.modules, {"resource": resource}):
-            with mock.patch.object(metadata_parser.sys, "platform", "linux"):
+            with mock.patch.object(metadata_parser, "KERNEL_MEMORY_LIMIT", True):
                 metadata_parser.apply_resource_limits()
 
         self.assertEqual(
             resource.setrlimit.call_args_list,
             [
                 mock.call(resource.RLIMIT_AS,
-                          (metadata_parser._PARSER_MEMORY_BYTES, resource.RLIM_INFINITY)),
+                          (metadata_parser.PARSER_MEMORY_BYTES, resource.RLIM_INFINITY)),
                 mock.call(resource.RLIMIT_AS,
-                          (metadata_parser._PARSER_MEMORY_BYTES, metadata_parser._PARSER_MEMORY_BYTES)),
+                          (metadata_parser.PARSER_MEMORY_BYTES, metadata_parser.PARSER_MEMORY_BYTES)),
                 mock.call(resource.RLIMIT_CPU,
                           (metadata_parser._PARSER_CPU_SECONDS, resource.RLIM_INFINITY)),
                 mock.call(resource.RLIMIT_CPU,
@@ -125,27 +125,18 @@ class TestOfficeParser(unittest.TestCase):
             ],
         )
 
-    def test_apply_resource_limits_sets_darwin_data_cap(self):
+    def test_apply_resource_limits_tolerates_macos_refusing_limits(self):
         resource = mock.Mock()
-        resource.RLIMIT_DATA = 1
-        resource.RLIMIT_CPU = 2
-        resource.RLIMIT_CORE = 3
         resource.RLIM_INFINITY = -1
         resource.getrlimit.return_value = (-1, -1)
+        resource.setrlimit.side_effect = ValueError("current limit exceeds maximum limit")
 
         with mock.patch.dict(sys.modules, {"resource": resource}):
-            with mock.patch.object(metadata_parser.sys, "platform", "darwin"):
+            with mock.patch.object(metadata_parser, "KERNEL_MEMORY_LIMIT", False):
                 metadata_parser.apply_resource_limits()
-
-        self.assertEqual(
-            resource.setrlimit.call_args_list[:2],
-            [
-                mock.call(resource.RLIMIT_DATA,
-                          (metadata_parser._PARSER_MEMORY_BYTES, resource.RLIM_INFINITY)),
-                mock.call(resource.RLIMIT_DATA,
-                          (metadata_parser._PARSER_MEMORY_BYTES, metadata_parser._PARSER_MEMORY_BYTES)),
-            ],
-        )
+            with mock.patch.object(metadata_parser, "KERNEL_MEMORY_LIMIT", True):
+                with self.assertRaises(ValueError):
+                    metadata_parser.apply_resource_limits()
 
     def test_set_resource_limit_preserves_lower_platform_soft_cap(self):
         resource = mock.Mock()

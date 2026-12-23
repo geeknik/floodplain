@@ -182,3 +182,37 @@ class TestModuleFilemetaIsolation(unittest.TestCase):
             source = f.read()
         for parser in ('pypdf', 'exifread', 'docx', 'pptx'):
             self.assertNotRegex(source, rf'(?m)^\s*(import|from) {parser}\b')
+
+    def _run_child(self, code):
+        """Feed the exchange function a stand-in parser running the given code.
+
+        Args:
+            code (str): Python source for the child process
+
+        Returns:
+            bytes: child output
+        """
+        process = subprocess.Popen([sys.executable, '-c', code], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        try:
+            return filemeta_module._exchange_parser(process, b'x')
+        finally:
+            self.assertIsNotNone(process.poll())
+            process.stdout.close()
+
+    def test_memory_watchdog_kills_a_growing_parser(self):
+        code = "import time; b = bytearray(b'x') * (300 << 20); time.sleep(20)"
+        with patch.object(filemeta_module.metadata_parser, 'KERNEL_MEMORY_LIMIT', False), \
+                patch.object(filemeta_module.metadata_parser, 'PARSER_MEMORY_BYTES', 100 << 20):
+            with self.assertRaisesRegex(ValueError, 'memory limit'):
+                self._run_child(code)
+
+    def test_memory_watchdog_fails_closed_when_it_cannot_measure(self):
+        with patch.object(filemeta_module.metadata_parser, 'KERNEL_MEMORY_LIMIT', False), \
+                patch.object(filemeta_module, '_resident_bytes', return_value=None):
+            with self.assertRaisesRegex(ValueError, 'memory limit'):
+                self._run_child('import time; time.sleep(20)')
+
+    def test_memory_watchdog_allows_normal_files(self):
+        with patch.object(filemeta_module.metadata_parser, 'KERNEL_MEMORY_LIMIT', False):
+            data = filemeta_module._parse_metadata(make_pdf(Producer='P'), 'pdf')
+        self.assertEqual(data, {'/Producer': 'P'})

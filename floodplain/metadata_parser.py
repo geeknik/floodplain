@@ -6,6 +6,7 @@ document parsers have a long history of memory- and CPU-exhaustion bugs, so
 none of them run inside the scanner itself.
 """
 
+from contextlib import suppress
 import io
 import json
 from pathlib import PurePosixPath
@@ -25,7 +26,11 @@ _MAX_COMPRESSION_RATIO = 1000
 _MAX_CONTENT_TYPES_SIZE = 1024 * 1024
 _MAX_METADATA_LENGTH = 4096
 _PARSER_CPU_SECONDS = 10
-_PARSER_MEMORY_BYTES = 512 * 1024 * 1024
+PARSER_MEMORY_BYTES = 512 * 1024 * 1024
+# Only Linux reliably enforces a memory limit set by the process itself. macOS
+# rejects or ignores RLIMIT_AS and RLIMIT_DATA, so elsewhere the scanner
+# watches this process and kills it when it grows past PARSER_MEMORY_BYTES.
+KERNEL_MEMORY_LIMIT = sys.platform.startswith("linux")
 
 _CONTENT_TYPES_PATH = "[Content_Types].xml"
 _CONTENT_TYPES_NAMESPACE = "http://schemas.openxmlformats.org/package/2006/content-types"
@@ -74,13 +79,17 @@ def apply_resource_limits():
     except ImportError as error:
         raise RuntimeError("Metadata parsing requires operating-system resource limits") from error
 
-    # Darwin reserves a large virtual address range before this helper starts,
-    # so applying RLIMIT_AS after interpreter startup fails before parsing. Its
-    # RLIMIT_DATA instead enforces a cap on heap/data growth used by the parsers.
-    memory_limit = "RLIMIT_DATA" if sys.platform == "darwin" else "RLIMIT_AS"
-    _set_resource_limit(resource, memory_limit, _PARSER_MEMORY_BYTES)
-    _set_resource_limit(resource, "RLIMIT_CPU", _PARSER_CPU_SECONDS)
-    _set_resource_limit(resource, "RLIMIT_CORE", 0)
+    if KERNEL_MEMORY_LIMIT:
+        # Mandatory: any failure here aborts before untrusted input is read.
+        _set_resource_limit(resource, "RLIMIT_AS", PARSER_MEMORY_BYTES)
+        _set_resource_limit(resource, "RLIMIT_CPU", _PARSER_CPU_SECONDS)
+        _set_resource_limit(resource, "RLIMIT_CORE", 0)
+        return
+
+    # Extra protection only: the scanner enforces memory and wall time itself.
+    for limit_name, limit in (("RLIMIT_CPU", _PARSER_CPU_SECONDS), ("RLIMIT_CORE", 0)):
+        with suppress(OSError, RuntimeError, ValueError):
+            _set_resource_limit(resource, limit_name, limit)
 
 
 def _validate_content_types(archive, expected_part, expected_content_type):

@@ -23,7 +23,14 @@ class TestNormaliseTarget(unittest.TestCase):
 class TestCliTargetTypes(unittest.TestCase):
 
     def resolve(self, target):
-        """Run start_scan up to the point where the target type is known."""
+        """Run start_scan up to the point where the target type is known.
+
+        Args:
+            target (str): value of the -s option
+
+        Returns:
+            tuple: target passed to the scan, and its type
+        """
         seen = []
         real = SpiderFootHelpers.targetTypeFromString
 
