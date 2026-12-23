@@ -142,7 +142,7 @@ class sfp_tool_testsslsh(SpiderFootPlugin):
             # Might be a subnet within a subnet or IP within a subnet
             for addr in self.results:
                 # self.results will also contain hostnames.
-                with suppress(BaseException):
+                with suppress(Exception):
                     if IPNetwork(eventData) in IPNetwork(addr):
                         self.debug(f"Skipping {eventData} as already within a scanned range.")
                         return

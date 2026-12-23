@@ -13,25 +13,19 @@
 
 import concurrent.futures
 from contextlib import suppress
-import io
 import json
-import mimetypes
 import subprocess
 import sys
 import time
 
-import pypdf
-
-import exifread
-
 from floodplain import SpiderFootEvent, SpiderFootPlugin
-from floodplain import office_parser
+from floodplain import metadata_parser
 
 
-_OFFICE_PARSER_TIMEOUT_SECONDS = 15
+_PARSER_TIMEOUT_SECONDS = 15
 
 
-def _write_office_parser_input(stream, content):
+def _write_parser_input(stream, content):
     try:
         with suppress(BrokenPipeError):
             stream.write(content)
@@ -48,57 +42,60 @@ def _remaining_parser_time(deadline):
     return remaining
 
 
-def _stop_office_parser(process):
+def _stop_parser(process):
     if process.poll() is None:
         with suppress(ProcessLookupError):
             process.kill()
         process.wait()
 
 
-def _exchange_office_parser(process, content):
-    deadline = time.monotonic() + _OFFICE_PARSER_TIMEOUT_SECONDS
+def _exchange_parser(process, content):
+    deadline = time.monotonic() + _PARSER_TIMEOUT_SECONDS
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
-        input_future = executor.submit(_write_office_parser_input, process.stdin, content)
+        input_future = executor.submit(_write_parser_input, process.stdin, content)
         output_future = executor.submit(
-            process.stdout.read, office_parser.MAX_OFFICE_OUTPUT_SIZE + 1,
+            process.stdout.read, metadata_parser.MAX_OUTPUT_SIZE + 1,
         )
         try:
             output = output_future.result(timeout=_remaining_parser_time(deadline))
-            if len(output) > office_parser.MAX_OFFICE_OUTPUT_SIZE:
-                raise ValueError("Office parser returned too much metadata")
+            if len(output) > metadata_parser.MAX_OUTPUT_SIZE:
+                raise ValueError("Metadata parser returned too much data")
             input_future.result(timeout=_remaining_parser_time(deadline))
             process.wait(timeout=_remaining_parser_time(deadline))
         except (concurrent.futures.TimeoutError, subprocess.TimeoutExpired) as error:
-            _stop_office_parser(process)
-            raise ValueError("Office parser exceeded its wall-time limit") from error
+            _stop_parser(process)
+            raise ValueError("Metadata parser exceeded its wall-time limit") from error
         except Exception:
-            _stop_office_parser(process)
+            _stop_parser(process)
             raise
     return output
 
 
-def _parse_office_metadata(content, file_ext):
-    if len(content) > office_parser.MAX_OFFICE_INPUT_SIZE:
-        raise ValueError("Office document exceeds its compressed-size limit")
+def _parse_metadata(content, file_ext):
+    if len(content) > metadata_parser.MAX_INPUT_SIZE:
+        raise ValueError("File exceeds its size limit")
 
-    command = [sys.executable, office_parser.__file__, file_ext]
+    # -P: keep floodplain/ off the child's sys.path so its modules can never
+    # shadow a stdlib or third-party import inside the parser process.
+    command = [sys.executable, "-P", metadata_parser.__file__, file_ext]
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.DEVNULL, close_fds=True, start_new_session=True)
-    output = _exchange_office_parser(process, content)
+    output = _exchange_parser(process, content)
 
     try:
         response = json.loads(output.decode("ascii"))
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise ValueError("Office parser returned an invalid response") from error
+        raise ValueError("Metadata parser returned an invalid response") from error
 
     if not isinstance(response, dict):
-        raise ValueError("Office parser returned an invalid response")
+        raise ValueError("Metadata parser returned an invalid response")
     if process.returncode != 0 or response.get("status") != "ok":
-        detail = response.get("error", "Office parser stopped without a result")
+        detail = response.get("error", "Metadata parser stopped without a result")
         raise ValueError(detail)
     metadata = response.get("metadata")
-    if not isinstance(metadata, list) or any(not isinstance(value, str) for value in metadata):
-        raise ValueError("Office parser returned invalid metadata")
+    values = metadata.values() if isinstance(metadata, dict) else metadata
+    if not isinstance(metadata, (dict, list)) or any(not isinstance(value, str) for value in values):
+        raise ValueError("Metadata parser returned invalid metadata")
     return metadata
 
 
@@ -120,7 +117,7 @@ class sfp_filemeta(SpiderFootPlugin):
 
     # Option descriptions
     optdescs = {
-        'fileexts': "File extensions of files you want to analyze the meta data of (only PDF, DOCX, XLSX and PPTX are supported.)",
+        'fileexts': "File extensions of files you want to analyze the meta data of (PDF, DOCX, PPTX, JPEG and TIFF are supported.)",
         'timeout': "Download timeout for files, in seconds."
     }
 
@@ -167,7 +164,7 @@ class sfp_filemeta(SpiderFootPlugin):
                 # typically large.
                 ret = self.sf.fetchUrl(eventData, timeout=self.opts['timeout'],
                                        useragent=self.opts['_useragent'], disableContentEncoding=True,
-                                       sizeLimit=office_parser.MAX_OFFICE_INPUT_SIZE,
+                                       sizeLimit=metadata_parser.MAX_INPUT_SIZE,
                                        verify=False)
                 if ret['content'] is None:
                     self.error(f"Unable to fetch file for meta analysis: {eventData}")
@@ -177,68 +174,32 @@ class sfp_filemeta(SpiderFootPlugin):
                     self.error(f"Strange content encountered, size of {len(ret['content'])}")
                     return
 
-                meta = None
-                data = None
-                # Based on the file extension, handle it
-                if fileExt.lower() == "pdf":
-                    try:
-                        raw = io.BytesIO(ret['content'])
-                        # data = metapdf.MetaPdfReader().read_metadata(raw)
-                        pdf = pypdf.PdfReader(raw, strict=False)
-                        data = pdf.metadata
-                        meta = str(data)
-                        self.debug("Obtained meta data from " + eventData)
-                    except Exception as e:
-                        self.error(f"Unable to parse meta data from: {eventData} ({e})")
-                        return
+                try:
+                    data = _parse_metadata(ret['content'], fileExt.lower())
+                except Exception as e:
+                    self.error(f"Unable to parse meta data from: {eventData} ({e})")
+                    return
 
-                if fileExt.lower() in ["docx", "pptx"]:
-                    try:
-                        data = _parse_office_metadata(ret['content'], fileExt.lower())
-                        mtype = mimetypes.guess_type(eventData)[0]
-                        self.debug("Office type: " + str(mtype))
-                        meta = ", ".join(data)
-                    except Exception as e:
-                        self.error(f"Unable to process file: {eventData} ({e})")
-                        return
+                if not data:
+                    self.debug(f"No meta data found in {eventData}")
+                    return
+                self.debug("Obtained meta data from " + eventData)
 
-                if fileExt.lower() in ["jpg", "jpeg", "tiff"]:
-                    try:
-                        raw = io.BytesIO(ret['content'])
-                        data = exifread.process_file(raw)
-                        if data is None or len(data) == 0:
-                            continue
-                        meta = str(data)
-                    except Exception as e:
-                        self.error(f"Unable to parse meta data from: {eventData} ({e})")
-                        return
+                # Office files yield a list of values, PDFs and images named fields.
+                meta = ", ".join(data) if isinstance(data, list) else str(data)
 
-                if meta is not None and data is not None:
-                    rawevt = SpiderFootEvent("RAW_FILE_META_DATA", meta,
-                                             self.__name__, event)
-                    self.notifyListeners(rawevt)
+                rawevt = SpiderFootEvent("RAW_FILE_META_DATA", meta, self.__name__, event)
+                self.notifyListeners(rawevt)
 
-                    val = list()
-                    try:
-                        if "/Producer" in data:
-                            val.append(str(data['/Producer']))
+                named = data if isinstance(data, dict) else {}
+                for field in ("/Producer", "/Creator", "Application", "Image Software"):
+                    # Strip non-ASCII
+                    software = ''.join(c if ord(c) < 128 else ' ' for c in named.get(field, '')).strip()
+                    if software:
+                        evt = SpiderFootEvent("SOFTWARE_USED", software, self.__name__, rawevt)
+                        self.notifyListeners(evt)
 
-                        if "/Creator" in data:
-                            val.append(str(data['/Creator']))
+                # One URL is one file, even if several extensions match (.tif/.tiff).
+                return
 
-                        if "Application" in data:
-                            val.append(str(data['Application']))
-
-                        if "Image Software" in data:
-                            val.append(str(data['Image Software']))
-                    except Exception as e:
-                        self.error("Failed to parse PDF, " + eventData + ": " + str(e))
-                        return
-
-                    for v in val:
-                        if v and not isinstance(v, pypdf.generic.NullObject):
-                            self.debug("VAL: " + str(val))
-                            # Strip non-ASCII
-                            v = ''.join([i if ord(i) < 128 else ' ' for i in v])
-                            evt = SpiderFootEvent("SOFTWARE_USED", v, self.__name__, rawevt)
-                            self.notifyListeners(evt)
+# End of sfp_filemeta class

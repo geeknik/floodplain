@@ -1,3 +1,11 @@
+"""Extract metadata from untrusted files inside a resource-limited process.
+
+Run by ``sfp_filemeta`` as ``python -P metadata_parser.py <type>`` with the
+file on stdin and one JSON object on stdout. Files come from scan targets, and
+document parsers have a long history of memory- and CPU-exhaustion bugs, so
+none of them run inside the scanner itself.
+"""
+
 import io
 import json
 from pathlib import PurePosixPath
@@ -7,8 +15,8 @@ import zipfile
 from lxml import etree  # noqa: DUO107 -- parsed only with the hardened XMLParser below
 
 
-MAX_OFFICE_INPUT_SIZE = 10000000
-MAX_OFFICE_OUTPUT_SIZE = 16384
+MAX_INPUT_SIZE = 10000000
+MAX_OUTPUT_SIZE = 16384
 
 _MAX_ARCHIVE_ENTRIES = 1000
 _MAX_ENTRY_SIZE = 32 * 1024 * 1024
@@ -31,6 +39,13 @@ _OFFICE_TYPES = {
         "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml",
     ),
 }
+_IMAGE_TYPES = frozenset({"jpg", "jpeg", "tif", "tiff"})
+SUPPORTED_TYPES = frozenset({"pdf"}) | frozenset(_OFFICE_TYPES) | _IMAGE_TYPES
+# PDF and EXIF metadata is attacker-sized: keep what fits instead of failing.
+_MAX_FIELDS = 200
+_MAX_FIELD_LENGTH = 512
+_MAX_FIELDS_TOTAL = 8192
+
 _SUPPORTED_COMPRESSION = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
 
 
@@ -57,7 +72,7 @@ def apply_resource_limits():
     try:
         import resource
     except ImportError as error:
-        raise RuntimeError("Office parsing requires operating-system resource limits") from error
+        raise RuntimeError("Metadata parsing requires operating-system resource limits") from error
 
     # Darwin reserves a large virtual address range before this helper starts,
     # so applying RLIMIT_AS after interpreter startup fails before parsing. Its
@@ -168,10 +183,72 @@ def extract_office_metadata(content, file_ext):
     return metadata
 
 
+def _bounded_fields(items):
+    """Convert parser output to a size-bounded dict of plain strings.
+
+    Args:
+        items: iterable of (name, value) pairs
+
+    Returns:
+        dict: field name to text
+    """
+    fields = {}
+    budget = _MAX_FIELDS_TOTAL
+    for name, value in items:
+        # Thumbnails and other raw blobs are not useful as text.
+        if value is None or isinstance(value, bytes):
+            continue
+        name = str(name)[:128]
+        text = str(value)[:_MAX_FIELD_LENGTH]
+        # Budget the encoded size: one non-ASCII character is up to 12 bytes.
+        cost = len(json.dumps([name, text]))
+        if len(fields) >= _MAX_FIELDS or cost > budget:
+            break
+        budget -= cost
+        fields[name] = text
+    return fields
+
+
+def extract_pdf_metadata(content):
+    import pypdf
+    metadata = pypdf.PdfReader(io.BytesIO(content), strict=False).metadata or {}
+    return _bounded_fields(
+        (name, value) for name, value in metadata.items()
+        if not isinstance(value, pypdf.generic.NullObject)
+    )
+
+
+def extract_image_metadata(content):
+    import exifread
+    return _bounded_fields(exifread.process_file(io.BytesIO(content)).items())
+
+
+def extract_metadata(content, file_ext):
+    """Extract metadata from one file.
+
+    Args:
+        content (bytes): file content
+        file_ext (str): file type
+
+    Returns:
+        dict or list: named fields for PDF and images, values for Office files
+
+    Raises:
+        ValueError: unsupported type
+    """
+    if file_ext == "pdf":
+        return extract_pdf_metadata(content)
+    if file_ext in _IMAGE_TYPES:
+        return extract_image_metadata(content)
+    if file_ext in _OFFICE_TYPES:
+        return extract_office_metadata(content, file_ext)
+    raise ValueError("Unsupported file type")
+
+
 def _write_response(response):
     encoded = json.dumps(response, ensure_ascii=True, separators=(",", ":")).encode("ascii")
-    if len(encoded) > MAX_OFFICE_OUTPUT_SIZE:
-        raise ValueError("Office metadata exceeds its encoded output limit")
+    if len(encoded) > MAX_OUTPUT_SIZE:
+        raise ValueError("Metadata exceeds its encoded output limit")
     sys.stdout.buffer.write(encoded)
     sys.stdout.buffer.flush()
 
@@ -179,14 +256,14 @@ def _write_response(response):
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     try:
-        if len(args) != 1 or args[0] not in _OFFICE_TYPES:
-            raise ValueError("A supported Office document type is required")
+        if len(args) != 1 or args[0] not in SUPPORTED_TYPES:
+            raise ValueError("A supported file type is required")
 
         apply_resource_limits()
-        content = sys.stdin.buffer.read(MAX_OFFICE_INPUT_SIZE + 1)
-        if len(content) > MAX_OFFICE_INPUT_SIZE:
-            raise ValueError("Office document exceeds its compressed-size limit")
-        metadata = extract_office_metadata(content, args[0])
+        content = sys.stdin.buffer.read(MAX_INPUT_SIZE + 1)
+        if len(content) > MAX_INPUT_SIZE:
+            raise ValueError("File exceeds its size limit")
+        metadata = extract_metadata(content, args[0])
         _write_response({"status": "ok", "metadata": metadata})
         return 0
     except Exception as error:

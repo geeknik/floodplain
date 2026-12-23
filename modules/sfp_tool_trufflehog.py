@@ -206,21 +206,14 @@ class sfp_tool_trufflehog(SpiderFootPlugin):
         # https://evil.com/?x=github.com/ or https://github.com.evil.com/, so it is
         # not a sound trust boundary (CWE-20, incomplete URL substring sanitization).
         # The parsed-hostname allowlist below is the single authoritative gate.
-        extraction_failed = object()
         if eventName == "SOCIAL_MEDIA":
-            url = extraction_failed
-            with suppress(BaseException):
-                url = eventData.split(": ")[1].replace("<SFURL>", "").replace("</SFURL>", "")
+            url = eventData.partition(": ")[2].replace("<SFURL>", "").replace("</SFURL>", "")
         elif eventName == "PUBLIC_CODE_REPO" and self.opts['allrepos']:
-            url = extraction_failed
-            with suppress(BaseException):
-                url = eventData.split("\n")[1].replace("URL: ", "")
-
-        if url is extraction_failed:
-            self.debug("Unable to extract repository URL, skipping.")
-            return
+            _, _, rest = eventData.partition("\n")
+            url = rest.partition("\n")[0].replace("URL: ", "")
 
         if not url:
+            self.debug("No repository URL to scan, skipping.")
             return
 
         # Defense-in-depth (AETHER doctrine §2): the repository URL is extracted
@@ -317,11 +310,9 @@ class sfp_tool_trufflehog(SpiderFootPlugin):
         row = row.strip()
         if not row.startswith("{"):
             return None
-        invalid_json = object()
-        rowjson = invalid_json
-        with suppress(ValueError):
+        try:
             rowjson = json.loads(row)
-        if rowjson is invalid_json:
+        except ValueError:
             self.debug("Skipping non-JSON trufflehog output line.")
             return None
         if not isinstance(rowjson, dict) or "DetectorName" not in rowjson:
