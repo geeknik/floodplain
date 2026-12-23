@@ -13,6 +13,7 @@
 import hashlib
 import inspect
 import io
+import ipaddress
 import json
 import logging
 import os
@@ -771,6 +772,43 @@ class SpiderFoot:
         except BaseException:
             return False
 
+    # Not publicly routable, but not reported as such by the ipaddress module.
+    _EXTRA_LOCAL_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
+        '100.64.0.0/10',    # carrier-grade NAT (RFC 6598)
+        '192.88.99.0/24',   # deprecated 6to4 relay anycast (RFC 7526)
+        'fec0::/10',        # deprecated IPv6 site-local (RFC 3879)
+    ))
+
+    @staticmethod
+    def _parseIp(ip):
+        """Parse an IP address, failing closed.
+
+        Args:
+            ip: IP address string (or netaddr.IPAddress)
+
+        Returns:
+            IPv4Address or IPv6Address: parsed address, or None if invalid
+        """
+        if not isinstance(ip, (str, netaddr.IPAddress)):
+            return None
+        try:
+            return ipaddress.ip_address(str(ip))
+        except ValueError:
+            return None
+
+    @classmethod
+    def _isLocalAddress(cls, addr) -> bool:
+        """Check if a parsed address is loopback, private or otherwise not publicly routable.
+
+        Args:
+            addr (IPv4Address or IPv6Address): parsed address
+
+        Returns:
+            bool: address is local
+        """
+        return addr.is_private or addr.is_loopback or addr.is_link_local or any(
+            addr.version == net.version and addr in net for net in cls._EXTRA_LOCAL_NETWORKS)
+
     def isPublicIpAddress(self, ip: str) -> bool:
         """Check if an IP address is public.
 
@@ -780,23 +818,10 @@ class SpiderFoot:
         Returns:
             bool: IP address is public
         """
-        if not isinstance(ip, (str, netaddr.IPAddress)):
+        addr = self._parseIp(ip)
+        if addr is None or self._isLocalAddress(addr):
             return False
-        if not self.validIP(ip) and not self.validIP6(ip):
-            return False
-
-        if not netaddr.IPAddress(ip).is_unicast():
-            return False
-
-        if netaddr.IPAddress(ip).is_loopback():
-            return False
-        if netaddr.IPAddress(ip).is_reserved():
-            return False
-        if netaddr.IPAddress(ip).is_multicast():
-            return False
-        if netaddr.IPAddress(ip).is_private():
-            return False
-        return True
+        return addr.is_global and not addr.is_multicast and not addr.is_reserved
 
     def normalizeDNS(self, res: list) -> list:
         """Clean DNS results to be a simple list
@@ -1147,16 +1172,8 @@ class SpiderFoot:
         Returns:
             bool: IP address is local or loopback
         """
-        if not self.validIP(ip) and not self.validIP6(ip):
-            return False
-
-        if netaddr.IPAddress(ip).is_private():
-            return True
-
-        if netaddr.IPAddress(ip).is_loopback():
-            return True
-
-        return False
+        addr = self._parseIp(ip)
+        return addr is not None and self._isLocalAddress(addr)
 
     def useProxyForUrl(self, url: str) -> bool:
         """Check if the configured proxy should be used to connect to a specified URL.
@@ -1191,9 +1208,7 @@ class SpiderFoot:
 
         # Never proxy RFC1918 addresses on the LAN or the local network interface
         if self.validIP(host):
-            if netaddr.IPAddress(host).is_private():
-                return False
-            if netaddr.IPAddress(host).is_loopback():
+            if self.isValidLocalOrLoopbackIp(host):
                 return False
 
         # Never proxy local hostnames

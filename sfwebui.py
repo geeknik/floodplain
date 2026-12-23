@@ -31,7 +31,6 @@ from mako.template import Template
 
 import openpyxl
 
-import secure
 
 from sflib import SpiderFoot
 
@@ -48,6 +47,20 @@ mp.set_start_method("spawn", force=True)
 
 class SpiderFootWebUi:
     """Floodplain web interface."""
+
+    # Sent with every response.
+    SECURITY_HEADERS = [
+        ('Server', 'server'),
+        ('Strict-Transport-Security', 'max-age=63072000; includeSubDomains'),
+        ('X-Frame-Options', 'SAMEORIGIN'),
+        ('X-XSS-Protection', '0'),
+        ('X-Content-Type-Options', 'nosniff'),
+        ('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; "
+                                    "style-src 'self' 'unsafe-inline'; base-uri 'self'; connect-src 'self' data:; "
+                                    "frame-src 'self' data:; img-src 'self' data:"),
+        ('Referrer-Policy', 'no-referrer'),
+        ('Cache-Control', 'must-revalidate'),
+    ]
 
     lookup = TemplateLookup(directories=[''])
     defaultConfig = dict()
@@ -101,27 +114,9 @@ class SpiderFootWebUi:
             'request.error_response': self.error_page
         })
 
-        csp = (
-            secure.ContentSecurityPolicy()
-            .default_src("'self'")
-            .script_src("'self'", "'unsafe-inline'", "blob:")
-            .style_src("'self'", "'unsafe-inline'")
-            .base_uri("'self'")
-            .connect_src("'self'", "data:")
-            .frame_src("'self'", 'data:')
-            .img_src("'self'", "data:")
-        )
-
-        secure_headers = secure.Secure(
-            server=secure.Server().set("server"),
-            cache=secure.CacheControl().must_revalidate(),
-            csp=csp,
-            referrer=secure.ReferrerPolicy().no_referrer(),
-        )
-
         cherrypy.config.update({
             "tools.response_headers.on": True,
-            "tools.response_headers.headers": secure_headers.framework.cherrypy()
+            "tools.response_headers.headers": self.SECURITY_HEADERS
         })
 
     def error_page(self: 'SpiderFootWebUi') -> None:
