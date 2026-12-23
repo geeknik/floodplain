@@ -36,10 +36,10 @@
 #   sudo docker build -t floodplain-test --build-arg REQUIREMENTS=test/requirements.txt .
 #   sudo docker run --rm floodplain-test -m pytest test/unit
 #
-# Python 3.11+ is required. Both stages use the same official Python image so
+# Python 3.12+ is required. Both stages use the same official Python image so
 # the virtualenv built in the first stage runs unchanged in the second.
 
-FROM python:3.13-alpine3.24@sha256:1e1f6334529d1fb26a2ef619d7cffb30a7c7d7cc1cc7338ebee283a58d1aeaca AS build
+FROM python:3.14-alpine3.24@sha256:648478d95d4e8bc6962522ad90027fbef3ffce2cfe17f964138dfab8f2c5b6c7 AS build
 ARG REQUIREMENTS=requirements.txt
 # Alpine packages track the digest-pinned base; exact apk pins break rebuilds.
 # hadolint ignore=DL3018
@@ -56,7 +56,7 @@ RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 RUN if [ "$REQUIREMENTS" != "requirements.txt" ]; then pip install --no-cache-dir -r "$REQUIREMENTS"; fi
 
 
-FROM python:3.13-alpine3.24@sha256:1e1f6334529d1fb26a2ef619d7cffb30a7c7d7cc1cc7338ebee283a58d1aeaca
+FROM python:3.14-alpine3.24@sha256:648478d95d4e8bc6962522ad90027fbef3ffce2cfe17f964138dfab8f2c5b6c7
 WORKDIR /home/floodplain
 
 # Place database and logs outside installation directory

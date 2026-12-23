@@ -6,11 +6,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Floodplain is a fork of **SpiderFoot 4.0** — an OSINT (open source intelligence) automation tool. It runs 200+ pluggable collection modules in a publisher/subscriber pipeline against a target (domain, IP, email, phone, username, bitcoin address, etc.), stores findings in SQLite, and applies a YAML-driven correlation engine. It exposes both a CherryPy web UI and a CLI.
 
-Versioning restarted at `0.0.1` (SemVer pre-1.0; bump `VERSION`, `floodplain/__version__.py`, `sfcli.py` and the README badge together — `test/unit/test_version_consistency.py` enforces it). The core package is `floodplain/` (renamed from `spiderfoot/` in Tier 3 of `REBRAND.md`). A deprecated `spiderfoot/` shim aliases it (same objects, `DeprecationWarning`) so third-party modules doing `from spiderfoot import ...` keep working — new code must import from `floodplain`. Deliberately **not** renamed: the `SpiderFoot*` class names and the `sfp_` module prefix (Tier 4, declined), the `sf*.py` entrypoints, and legacy data names (`~/.spiderfoot`, `spiderfoot.db`, `SPIDERFOOT_*` env vars) which are honoured for existing installs. Do not "fix" those. See `REBRAND.md`.
+Versioning restarted at `0.0.1` (SemVer pre-1.0: MINOR for features and breaking changes, PATCH for fixes; record changes in `CHANGELOG.md`; bump `VERSION`, `floodplain/__version__.py`, `sfcli.py` and the README badge together — `test/unit/test_version_consistency.py` enforces it). The core package is `floodplain/` (renamed from `spiderfoot/` in Tier 3 of `REBRAND.md`). A deprecated `spiderfoot/` shim aliases it (same objects, `DeprecationWarning`) so third-party modules doing `from spiderfoot import ...` keep working — new code must import from `floodplain`. Deliberately **not** renamed: the `SpiderFoot*` class names and the `sfp_` module prefix (Tier 4, declined), the `sf*.py` entrypoints, and legacy data names (`~/.spiderfoot`, `spiderfoot.db`, `SPIDERFOOT_*` env vars) which are honoured for existing installs. Do not "fix" those. See `REBRAND.md`.
 
 ## Commands
 
-Python 3.11+ required (CI matrix: 3.11–3.13 on ubuntu + macOS). `requirements.lock` is generated with Python 3.11 (`pip-compile`, command in its header); transitive pins that need a floor (e.g. `soupsieve`) live at the bottom of `requirements.txt`. `test/requirements.txt` and `test/acceptance/requirements.txt` pull in pins via `-r`; GitHub only re-parses a manifest when *that* file changes, so when you bump a pin in `requirements.txt`, also update the "Last synced" date in both test manifests in the same commit — otherwise Dependabot keeps stale alerts open.
+Python 3.12+ required (CI matrix: 3.12–3.15 on ubuntu + macOS; lint runs on 3.14). Lockfiles are generated with `./test/update-requirements` (uv), which ignores releases younger than 7 days; keep that rule for direct pins too unless a release fixes a vulnerability. `test/requirements.txt` and `test/acceptance/requirements.txt` pull in pins via `-r`; GitHub only re-parses a manifest when *that* file changes, so when you bump a pin in `requirements.txt`, also update the "Last synced" date in both test manifests in the same commit — otherwise Dependabot keeps stale alerts open.
 
 ```bash
 # Install runtime + dev/test deps
@@ -50,9 +50,9 @@ pip-audit --strict -r requirements.lock        # full locked closure (hash-pinne
 ## CI gates (`.github/workflows/`)
 
 - `tests.yaml` — **the PR merge gate**: flake8 lint + deterministic `test/unit` across the Python/OS matrix. Integration tests are deliberately excluded here.
-- `integration.yaml` — runs `test/integration` (spawns real `sf.py` subprocesses, starts a web server, makes live network calls) on push-to-master / weekly / manual only, so its flakiness never blocks a PR.
+- `integration.yaml` — runs `test/integration` (spawns real `sf.py` subprocesses, starts a web server, makes live network calls) on push-to-master / manual only, so its flakiness never blocks a PR.
 - `bandit.yml` — SAST, gates on high-severity findings.
-- `dependency-audit.yml` — `pip-audit` on requirements changes + weekly.
+- `dependency-audit.yml` — `pip-audit` on requirements changes + weekly. The only workflow with a `schedule:`: GitHub disables such workflows entirely after 60 days without commits.
 
 ## Architecture
 
@@ -71,10 +71,11 @@ pip-audit --strict -r requirements.lock        # full locked closure (hash-pinne
 - `target.py` — `SpiderFootTarget`: target value + type + aliases.
 - `threadpool.py` — `SpiderFootThreadPool` for intra-module concurrency.
 - `helpers.py` — `SpiderFootHelpers`: module/rule loading (`loadModulesAsDict`, `loadCorrelationRulesRaw`), `dataPath()` / `cachePath()` / `logPath()` / `dataFile()` (precedence: `FLOODPLAIN_DATA` > legacy `SPIDERFOOT_DATA` > `~/.floodplain` > existing legacy `~/.spiderfoot`; env paths must be absolute; dirs created 0700; legacy file names like `spiderfoot.db` are kept when present), `netblockWithinLimit()` (use before expanding any netblock into per-address lookups: bounds by address count, IPv6-safe, hard cap 65,536), target-type detection, scan ID generation, wordlists.
-- `websearch.py` — shared web-search providers (`BraveSearch`, `GoogleCustomSearch` until its 2027-01-01 shutdown) behind one `search(query, max_results)` interface; `providerFromOpts()` picks one from module options (one key option per provider), `hostMatches()` does subdomain-boundary URL checks. Use this instead of calling a search API from a module.
+- `websearch.py` — shared web-search providers (currently `BraveSearch`) behind one `search(query, max_results)` interface; `providerFromOpts()` picks one from module options (one key option per provider), `hostMatches()` does subdomain-boundary URL checks. Use this instead of calling a search API from a module.
+- `metadata_parser.py` — parses untrusted PDF/image/Office files; run by `sfp_filemeta` as a separate process with memory/CPU/time limits. Never import a document parser into the scanner process.
 - `logger.py` — multiprocessing-safe logging via a shared queue (`logListenerSetup`/`logWorkerSetup`); modules log through `self.debug/info/error`, which inject the `scanId`.
 
-### Modules (`modules/`, ~209 files, `sfp_*.py`)
+### Modules (`modules/`, ~208 files, `sfp_*.py`)
 Each module is a single file defining a class named identically to the file (`sfp_dnsresolve.py` → `class sfp_dnsresolve(SpiderFootPlugin)`). A module declares:
 - `meta` dict — `name`, `summary`, `flags`, `useCases` (`Footprint`/`Investigate`/`Passive`), `categories`, and (for API modules) `dataSource` with `apiKeyInstructions`.
 - `opts` / `optdescs` — user-configurable options and their descriptions.
@@ -83,7 +84,7 @@ Each module is a single file defining a class named identically to the file (`sf
 - `producedEvents()` — event types this module emits.
 - `handleEvent(self, event)` — core logic; calls `self.notifyListeners(SpiderFootEvent(...))` to emit results, and checks `self.checkForStop()` in loops.
 
-The scanner builds the module graph by matching `producedEvents`/`watchedEvents`. `sfp__stor_db` and `sfp__stor_stdout` (double underscore) are special storage sinks always appended to the module list. `sfp_template.py` is the scaffold for new modules and is intentionally excluded from loading. `sfp_tool_*` modules shell out to external binaries (nmap, whatweb, dnstwist, etc.) — always via list-form `Popen`, never `shell=True`, always with a `communicate(timeout=...)`, and tool output is parsed as untrusted input. `Dockerfile.full` bundles the tools: binaries are SHA-256-verified, git sources commit-verified, Python tools hash-locked in `docker/tools-requirements.lock` (compile with Python 3.13), and `docker/configure_tools.py` writes the tool paths on first start. Bumping a tool means updating its version **and** checksum/commit together.
+The scanner builds the module graph by matching `producedEvents`/`watchedEvents`. `sfp__stor_db` and `sfp__stor_stdout` (double underscore) are special storage sinks always appended to the module list. `sfp_template.py` is the scaffold for new modules and is intentionally excluded from loading. `sfp_tool_*` modules shell out to external binaries (nmap, whatweb, dnstwist, etc.) — always via list-form `Popen`, never `shell=True`, always with a `communicate(timeout=...)`, and tool output is parsed as untrusted input. `Dockerfile.full` bundles the tools: binaries are SHA-256-verified, git sources commit-verified, Python tools hash-locked in `docker/tools-requirements.lock` (regenerate with `./test/update-requirements`), and `docker/configure_tools.py` writes the tool paths on first start. Bumping a tool means updating its version **and** checksum/commit together.
 
 ### Correlation rules (`correlations/`, YAML)
 37 pre-defined rules plus `template.yaml`. A rule has `id`, `version`, `meta`, `collections` (what to pull from scan results), optional `aggregation`/`analysis`, and `headline` (how to present a match). `correlations/README.md` is the authoritative reference. Rules run automatically after each scan and can also be run standalone with `sf.py -C <scanID>`.

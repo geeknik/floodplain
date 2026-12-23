@@ -1,5 +1,6 @@
 # test_sf_cli_targets.py
 """The CLI must recognise every documented target type."""
+import contextlib
 import unittest
 from argparse import Namespace
 from unittest.mock import patch
@@ -35,10 +36,8 @@ class TestCliTargetTypes(unittest.TestCase):
         with patch.object(SpiderFootHelpers, "targetTypeFromString", side_effect=spy), \
                 patch.object(sf, "SpiderFootDb"), patch.object(sf, "SpiderFoot"), \
                 patch.object(sf.signal, "signal", side_effect=StopIteration):
-            try:
+            with contextlib.suppress(StopIteration, SystemExit):
                 sf.start_scan({}, {}, args, None)
-            except (StopIteration, SystemExit):
-                pass
         return seen[-1]
 
     def test_documented_target_types(self):

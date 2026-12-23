@@ -34,33 +34,39 @@ jobs:
   pip-audit:
     name: pip-audit (known CVEs)
     runs-on: ubuntu-latest
+    env:
+      # CVE-2026-137940 (Pillow ImageMath): no fixed release exists yet.
+      # Floodplain never uses ImageMath. Remove once Pillow ships a fix.
+      AUDIT_FLAGS: >-
+        --strict --progress-spinner off
+        --ignore-vuln CVE-2026-137940
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: "3.14"
 
       - name: Install pip-audit
         run: python -m pip install --upgrade "pip-audit==2.10.1"
 
       - name: Audit runtime dependencies (requirements.txt)
-        run: pip-audit --strict --progress-spinner off -r requirements.txt
+        run: pip-audit $AUDIT_FLAGS -r requirements.txt
 
       - name: Audit locked dependency closure (requirements.lock)
-        run: pip-audit --strict --progress-spinner off -r requirements.lock
+        run: pip-audit $AUDIT_FLAGS -r requirements.lock
 
       # The PyPI advisory feed can lag GitHub's advisory database (which
       # Dependabot uses); OSV includes GitHub advisories, so check it too.
       - name: Audit locked dependency closure against OSV
-        run: pip-audit --strict --progress-spinner off --vulnerability-service osv -r requirements.lock
+        run: pip-audit $AUDIT_FLAGS --vulnerability-service osv -r requirements.lock
 
       - name: Audit test tooling against OSV
         run: |
-          pip-audit --strict --progress-spinner off --vulnerability-service osv -r test/requirements.txt
-          pip-audit --strict --progress-spinner off --vulnerability-service osv -r test/acceptance/requirements.txt
+          pip-audit $AUDIT_FLAGS --vulnerability-service osv -r test/requirements.txt
+          pip-audit $AUDIT_FLAGS --vulnerability-service osv -r test/acceptance/requirements.txt
 
       - name: Audit Docker tool bundle against OSV (docker/tools-requirements.lock)
-        run: pip-audit --strict --progress-spinner off --vulnerability-service osv -r docker/tools-requirements.lock
+        run: pip-audit $AUDIT_FLAGS --vulnerability-service osv -r docker/tools-requirements.lock

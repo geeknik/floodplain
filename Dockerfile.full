@@ -23,7 +23,7 @@
 #
 # To update a tool, change its version/commit AND checksum together.
 
-FROM python:3.13-trixie@sha256:ecbe213fb818d557fd19db4078244339e2e2e52874f9c81052d3094ea114d797
+FROM python:3.14-trixie@sha256:1a2244eb9c1f40330594e20bc12c862ec8c3aba4ad6f8d027305f24e5330f561
 
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive

@@ -2,8 +2,8 @@
 
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://raw.githubusercontent.com/geeknik/floodplain/master/LICENSE)
-[![Python Version](https://img.shields.io/badge/python-3.11+-green)](https://www.python.org)
-[![Stable Release](https://img.shields.io/badge/version-0.0.1-blue.svg)](https://github.com/geeknik/floodplain/releases/tag/v0.0.1)
+[![Python Version](https://img.shields.io/badge/python-3.12+-green)](https://www.python.org)
+[![Stable Release](https://img.shields.io/badge/version-0.1.0-blue.svg)](https://github.com/geeknik/floodplain/releases/tag/v0.1.0)
 [![CI status](https://github.com/geeknik/floodplain/workflows/Tests/badge.svg)](https://github.com/geeknik/floodplain/actions?query=workflow%3A"Tests")
 [![Last Commit](https://img.shields.io/github/last-commit/geeknik/floodplain)](https://github.com/geeknik/floodplain/commits/master)
 [![Twitter Follow](https://img.shields.io/twitter/follow/geeknik?label=follow&style=social)](https://x.com/geeknik)
@@ -16,7 +16,7 @@ Floodplain has an embedded web-server for providing a clean and intuitive web-ba
 
 - Web based UI or CLI
 - Over 200 modules (see below)
-- Python 3.11+
+- Python 3.12+
 - YAML-configurable [correlation engine](/correlations/README.md) with [37 pre-defined rules](/correlations)
 - CSV/JSON/GEXF export
 - API key export/import
@@ -39,7 +39,7 @@ You can target the following entities in a Floodplain scan:
  - Domain/sub-domain name
  - Hostname
  - Network subnet (CIDR)
- - ASN
+ - ASN (`AS1234` or `1234`)
  - E-mail address
  - Phone number
  - Username
@@ -67,18 +67,19 @@ Floodplain's 200+ modules feed each other in a publisher/subscriber model to ens
 
 ### INSTALLING & RUNNING
 
-To install and run Floodplain, you need at least Python 3.11 and a number of Python libraries which you can install with `pip`. We recommend you install a packaged release since master will often have bleeding edge features and modules that aren't fully tested.
+Floodplain needs Python 3.12 or newer. We recommend a packaged release, since master will often have features and modules that aren't fully tested. See the [changelog](CHANGELOG.md) before upgrading, and do not use `v0.0.1`: it has known security problems.
 
-Floodplain versions restart at `0.0.1` (SemVer, `0.MINOR.PATCH` until `1.0.0`). Tags `v4.0` and earlier in this repository are upstream SpiderFoot releases, not Floodplain.
+Tags `v4.0` and earlier in this repository are upstream SpiderFoot releases, not Floodplain.
 
 #### Stable build (packaged release):
 
 ```
- wget https://github.com/geeknik/floodplain/archive/v0.0.1.tar.gz
- tar zxvf v0.0.1.tar.gz
- cd floodplain-0.0.1
- pip3 install --require-hashes -r requirements.lock
- python3 ./sf.py -l 127.0.0.1:5001
+ wget https://github.com/geeknik/floodplain/archive/v0.1.0.tar.gz
+ tar zxvf v0.1.0.tar.gz
+ cd floodplain-0.1.0
+ python3 -m venv .venv
+ .venv/bin/pip install --require-hashes -r requirements.lock
+ .venv/bin/python sf.py -l 127.0.0.1:5001
 ```
 
 #### Development build (cloning git master branch):
@@ -86,8 +87,9 @@ Floodplain versions restart at `0.0.1` (SemVer, `0.MINOR.PATCH` until `1.0.0`). 
 ```
  git clone https://github.com/geeknik/floodplain.git
  cd floodplain
- pip3 install --require-hashes -r requirements.lock
- python3 ./sf.py -l 127.0.0.1:5001
+ python3 -m venv .venv
+ .venv/bin/pip install --require-hashes -r requirements.lock
+ .venv/bin/python sf.py -l 127.0.0.1:5001
 ```
 
 #### Data directory
@@ -192,7 +194,6 @@ File Metadata Extractor|Extracts meta data from documents and images.|Internal
 [FullHunt](https://fullhunt.io/)|Identify domain attack surface using FullHunt API.|Tiered API
 [Github](https://github.com/)|Identify associated public code repositories on Github.|Free API
 [GLEIF](https://search.gleif.org/)|Look up company information from Global Legal Entity Identifier Foundation (GLEIF).|Tiered API
-[Google](https://developers.google.com/custom-search)|Obtain information from the Google Custom Search API to identify sub-domains and links (API discontinued by Google on 2027-01-01; use Brave Search).|Tiered API
 [Google Maps](https://cloud.google.com/maps-platform/)|Identifies potential physical addresses and latitude/longitude coordinates.|Tiered API
 [Google Object Storage Finder](https://cloud.google.com/storage)|Search for potential Google Object Storage buckets associated with the target and attempt to list their contents.|Free API
 [Google SafeBrowsing](https://developers.google.com/safe-browsing/v4/lookup-api)|Check if the URL is included on any of the Safe Browsing lists.|Free API
@@ -248,7 +249,7 @@ Junk File Finder|Looks for old/temporary and other similar files.|Internal
 [OpenPhish](https://openphish.com/)|Check if a host/domain is malicious according to OpenPhish.com.|Free API
 [OpenStreetMap](https://www.openstreetmap.org/)|Retrieves latitude/longitude coordinates for physical addresses from OpenStreetMap API.|Free API
 Page Information|Obtain information about web pages (do they take passwords, do they contain forms, etc.)|Internal
-[PasteBin](https://pastebin.com/)|PasteBin search (via the Brave Search API, or Google Custom Search until 2027-01-01) to identify related content.|Tiered API
+[PasteBin](https://pastebin.com/)|PasteBin search (via the Brave Search API) to identify related content.|Tiered API
 PGP Key Servers|Look up domains and e-mail addresses in PGP public key servers.|Internal
 [PhishStats](https://phishstats.info/)|Check if a netblock or IP address is malicious according to PhishStats.|Tiered API
 [PhishTank](https://phishtank.com/)|Check if a host/domain is malicious according to PhishTank.|Free API

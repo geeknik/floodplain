@@ -8,12 +8,10 @@
 
 ## 0. Decisions locked (2026-06-13)
 
-- **Versioning — advance the version.** We forked at `SpiderFoot 4.0.0`; treat Floodplain as a new project and **reset to `0.0.1`**, developing toward a **Floodplain `1.0.0`** stable release. Doctrine (SemVer): while pre-1.0 we are in active development as `0.MINOR.PATCH` — bump **MINOR** for new modules/features and breaking changes, **PATCH** for fixes; `1.0.0` marks the first API/UX-stable Floodplain. Advance these in lockstep when applied: `VERSION`, `spiderfoot/__version__.py`, `sfcli.py` (`SpiderFootCli.version`) and the README "Stable Release" badge/install URL — `test/unit/test_version_consistency.py` enforces it. *(Applied 2026-11-07: now `0.0.1`, tag `v0.0.1`.)*
-- **Python floor: 3.11+** *(raised 2026-11-07 from 3.10)*. CPython 3.10 reached end of life in October 2026 and the Pillow 13 / dnspython 2.9 security fixes require 3.11. Matrix `3.11–3.13`.
+- **Versioning — advance the version.** We forked at `SpiderFoot 4.0.0`; treat Floodplain as a new project and **reset to `0.0.1`**, developing toward a **Floodplain `1.0.0`** stable release. Doctrine (SemVer): while pre-1.0 we are in active development as `0.MINOR.PATCH` — bump **MINOR** for new modules/features and breaking changes, **PATCH** for fixes; `1.0.0` marks the first API/UX-stable Floodplain. Advance these in lockstep when applied: `VERSION`, `spiderfoot/__version__.py`, `sfcli.py` (`SpiderFootCli.version`) and the README "Stable Release" badge/install URL — `test/unit/test_version_consistency.py` enforces it. *(Applied 2026-11-07 as `0.0.1`.)*
+- **Python floor: 3.12+** *(raised 2026-12-23 from 3.11)*. The fixed `soupsieve` and current `networkx` need it. Matrix `3.12–3.15`. Policy: stay current; drop a Python version when dependencies do, not years later.
 - **Drop Codecov; self-host coverage.** Remove the README badge + the `codecov-action` upload step in `tests.yaml`; surface coverage from `pytest-cov` directly (CI job summary / self-generated artifact, no third-party). *(Done 2026-11-07: coverage table published to the job summary.)*
 - **First work track: bug squashing** (in progress).
-
-> **Lint gate is pinned to Python 3.11 on purpose.** The `tests.yaml` lint job runs flake8 on **3.11**. Under Python 3.12+ the bundled `pycodestyle` raises spurious `E231`/`E702` on PEP 701 f-strings (verified empirically). The codebase is clean on 3.11; bumping the lint job to 3.12+ requires upgrading `flake8`/`pycodestyle` first. Ties into the Python-floor decision above.
 
 ---
 
@@ -21,12 +19,12 @@
 
 Floodplain is a healthy SpiderFoot 4.0 fork. The bones are good; the surface is stale.
 
-- **208 OSINT modules** (`modules/sfp_*.py`; 232 inherited, 27 dead removed (incl. `sfp_tool_wappalyzer`) and 3 added in 2026-11 (InternetDB, Hudson Rock, Brave Search; BitcoinAbuse replaced by Chainabuse) — see `docs/module-health-2026-11.md`), CherryPy web UI (`sfwebui.py`), CLI (`sfcli.py`), SQLite backend (`spiderfoot/db.py`), YAML correlation engine (`spiderfoot/correlation.py`, 37 rules).
-- **Core unit tests pass** on Python 3.10 (verified: `test/unit/spiderfoot/` event + target suites, 59 passed / 88 subtests). The codebase is functional, not broken.
+- **205 usable modules** (`modules/sfp_*.py`; 232 inherited, 28 dead removed (incl. `sfp_tool_wappalyzer`, `sfp_googlesearch`) and 3 added in 2026-11 (InternetDB, Hudson Rock, Brave Search; BitcoinAbuse replaced by Chainabuse) — see `docs/module-health-2026-11.md`), CherryPy web UI (`sfwebui.py`), CLI (`sfcli.py`), SQLite backend (`spiderfoot/db.py`), YAML correlation engine (`spiderfoot/correlation.py`, 37 rules).
+- **All unit tests pass** on Python 3.12–3.15; lint, bandit and the integration suite are clean (2026-12-23).
 - **No dangerous code patterns** in core: no `eval`, no `exec`, no `pickle`, no `shell=True`. External-tool modules (`sfp_tool_*`) use list-form `Popen` (safe invocation style).
 - **Rebrand (2026-11-07):** user-visible branding, data directory (`~/.floodplain`, `FLOODPLAIN_*`) and core package (`floodplain/`, with a deprecated `spiderfoot` import shim) are done — see `REBRAND.md`. Class names (`SpiderFoot*`), the `sfp_` prefix and `sf*.py` entrypoints are intentionally kept.
 
-The two biggest liabilities are (a) **dependencies pinned below patched majors** (real, scanner-confirmed CVEs) and (b) **dead CI** (deprecated actions + EOL Python in the matrix).
+The phases below are the original plan (June 2026). Phases 0 and 1 are complete; see `CHANGELOG.md` for what has shipped. Known remaining debt: Bootstrap 3 (accepted risk, below).
 
 ---
 

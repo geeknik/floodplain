@@ -13,8 +13,8 @@
 
 import sys
 
-if sys.version_info < (3, 11):  # checked before third-party imports so the message is readable
-    sys.exit("Floodplain requires Python 3.11 or higher.")
+if sys.version_info < (3, 12):  # checked before third-party imports so the message is readable
+    sys.exit("Floodplain requires Python 3.12 or higher.")
 
 import argparse
 import ipaddress

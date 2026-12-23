@@ -1,16 +1,25 @@
-#!/bin/bash
-# Update and lock all pip packages to latest version.
+#!/bin/sh
+# Regenerate the hash-pinned lockfiles after editing requirements.txt or
+# docker/tools-requirements.in. Run from the Floodplain root directory:
+#   ./test/update-requirements
 #
-# Must be run from SpiderFoot root directory; ie:
-# ./test/update-requirements
-#
-# Requires lock-requirements:
-#   pip3 install lock-requirements
+# Requires uv (https://docs.astral.sh/uv/). Releases younger than 7 days are
+# ignored: compromised uploads are usually found and pulled within days. To take
+# a newer security fix, pass a later date: ./test/update-requirements 2026-12-31
+set -eu
 
-lock requirements.txt
-git diff requirements.txt
+cutoff="${1:-$(python3 -c 'import datetime as d; print(d.date.today() - d.timedelta(days=7))')}"
 
-lock test/requirements.txt
-git diff test/requirements.txt
+lock() {
+    uv pip compile --quiet --upgrade --universal --python-version "$3" --generate-hashes \
+        --annotation-style line --exclude-newer "$cutoff" \
+        --custom-compile-command "./test/update-requirements" -o "$2" "$1"
+}
 
-# python3 -m safety check -r test/requirements.txt
+# 3.12: the minimum supported Python. 3.14: the interpreter in Dockerfile.full.
+lock requirements.txt requirements.lock 3.12
+lock docker/tools-requirements.in docker/tools-requirements.lock 3.14
+
+echo "Locked with releases up to $cutoff. Now audit them:"
+echo "  pip-audit --vulnerability-service osv -r requirements.lock"
+echo "Then update the 'Last synced' date in test/requirements.txt and test/acceptance/requirements.txt."

@@ -10,8 +10,8 @@ name: Integration Tests
 on:
   push:
     branches: [master]
-  schedule:
-    - cron: "0 8 * * 1"
+  # No `schedule:` here on purpose: GitHub disables a workflow that has one
+  # after 60 days without commits, which also stops it running on push.
   workflow_dispatch:
 
 permissions:
@@ -22,17 +22,17 @@ jobs:
     name: Integration Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: "3.14"
           cache: pip
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pytest pytest-xdist pytest-mock pytest-cov responses
+          pip install --require-hashes -r requirements.lock
+          pip install -r test/requirements.txt
       - name: Run integration tests
         run: |
           # test/integration/modules/ require external API keys / live services
