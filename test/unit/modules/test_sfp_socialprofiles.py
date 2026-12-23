@@ -53,7 +53,7 @@ class TestModuleSocialprofiles(unittest.TestCase):
 class TestModuleSocialprofilesBehaviour(unittest.TestCase):
 
     def _module(self, **opts):
-        base = {'method': 'brave', 'brave_api_key': 'brave-key', 'google_api_key': '', 'google_cse_id': '',
+        base = {'brave_api_key': 'brave-key',
                 'max_results': 20, 'tighten': False, '_fetchtimeout': 5, '_internettlds': ''}
         base.update(opts)
         module = sfp_socialprofiles()
@@ -99,7 +99,7 @@ class TestModuleSocialprofilesBehaviour(unittest.TestCase):
         self.assertEqual(len([e for e in emitted if e.eventType == "SOCIAL_MEDIA"]), 1)
 
     def test_no_key_for_method_sets_errorState(self):
-        for opts in ({'brave_api_key': ''}, {'method': 'google'}, {'method': 'bing'}):
+        for opts in ({'brave_api_key': ''}, {'brave_api_key': '', 'method': 'google', 'google_api_key': 'g'}):
             with self.subTest(opts=opts):
                 module = self._module(**opts)
                 fetch, _ = self._run(module, 'Jane Doe', [])

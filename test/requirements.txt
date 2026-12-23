@@ -2,22 +2,20 @@
 # GitHub's dependency graph only re-parses a manifest when that file changes,
 # so after bumping pins in ../requirements.txt, edit this header (e.g. the date
 # below) in the same commit or Dependabot keeps stale alerts open.
-# Last synced with included pins: 2026-11-07
+# Last synced with included pins: 2026-12-23
 -r ../requirements.txt
 darglint==1.8.1
-dlint==0.14.0
-flake8==5.0.4
-flake8-annotations==2.9.1
+dlint==0.17.0
+flake8-annotations==3.3.2
 flake8-blind-except==0.2.1
-flake8-bugbear==23.2.13
-flake8-builtins==2.1.0
-flake8-quotes==3.3.2
-flake8-return==1.2.0
-flake8-sfs==0.0.4
-flake8-simplify==0.19.3
-pytest==9.0.3
-pytest-cov==4.0.0
-pytest-mock==3.10.0
-pytest-xdist==3.2.0
-pycodestyle==2.9.0
-responses==0.22.0
+flake8-bugbear==26.12.14
+flake8-builtins==3.2.0
+flake8-quotes==3.4.0
+flake8-sfs==1.0.1
+flake8-simplify==0.31.1
+flake8==7.5.0
+pytest-cov==7.1.0
+pytest-mock==3.17.0
+pytest-xdist==3.9.0
+pytest==9.2.0
+responses==0.26.3

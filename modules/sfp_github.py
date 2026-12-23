@@ -262,16 +262,16 @@ class sfp_github(SpiderFootPlugin):
                     self.error(f"Unable to process empty response from Github for: {username}")
                     continue
 
-                for item in repret:
-                    if type(item) != dict:
+                for repo in repret:
+                    if type(repo) is not dict:
                         self.debug("Encountered an unexpected or empty response from Github.")
                         continue
 
-                    repo_info = self.buildRepoInfo(item)
+                    repo_info = self.buildRepoInfo(repo)
                     if repo_info is not None:
-                        if self.opts['namesonly'] and item['name'] != username:
+                        if self.opts['namesonly'] and repo['name'] != username:
                             continue
-                        if eventName == "USERNAME" and "/" + username + "/" not in item.get('html_url', ''):
+                        if eventName == "USERNAME" and "/" + username + "/" not in repo.get('html_url', ''):
                             continue
 
                         evt = SpiderFootEvent("PUBLIC_CODE_REPO", repo_info,

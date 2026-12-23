@@ -21,7 +21,7 @@ class sfp_pastebin(SpiderFootPlugin):
 
     meta = {
         'name': "PasteBin",
-        'summary': "PasteBin search (via the Brave Search API, or Google Custom Search until 2027-01-01) to identify related content.",
+        'summary': "PasteBin search (via the Brave Search API) to identify related content.",
         'flags': ["apikey"],
         'useCases': ["Footprint", "Investigate", "Passive"],
         'categories': ["Leaks, Dumps and Breaches"],
@@ -33,11 +33,9 @@ class sfp_pastebin(SpiderFootPlugin):
                 "https://pastebin.com/faq"
             ],
             'apiKeyInstructions': [
-                "Recommended: Brave Search API",
                 "Visit https://api-dashboard.search.brave.com and create an account",
                 "Subscribe to the Search plan (includes $5 of free credit each month, about 1,000 requests)",
-                "Open 'API Keys', create a key and set it as brave_api_key",
-                "Legacy (until 2027-01-01): an existing Google Custom Search API key and engine ID"
+                "Open 'API Keys', create a key and set it as brave_api_key"
             ],
             'favIcon': "https://pastebin.com/favicon.ico",
             'logo': "https://pastebin.com/favicon.ico",
@@ -51,16 +49,12 @@ class sfp_pastebin(SpiderFootPlugin):
     # Default options
     opts = {
         "brave_api_key": "",
-        "api_key": "",
-        "cse_id": "013611106330597893267:tfgl3wxdtbp",
         "max_results": 20,
     }
 
     # Option descriptions
     optdescs = {
-        "brave_api_key": "Brave Search API key (preferred).",
-        "api_key": "Google API Key (legacy; Google Custom Search is discontinued on 2027-01-01).",
-        "cse_id": "Google Custom Search Engine ID (legacy).",
+        "brave_api_key": "Brave Search API key.",
         "max_results": "Maximum search results to check per item (20 per billed Brave request, up to 100).",
     }
 
@@ -99,7 +93,7 @@ class sfp_pastebin(SpiderFootPlugin):
         if self.errorState:
             return
 
-        provider = providerFromOpts(self.sf, self.opts, google_key_opt='api_key', google_cse_opt='cse_id')
+        provider = providerFromOpts(self.sf, self.opts)
         if provider is None:
             self.error(f"You enabled {self.__class__.__name__} but did not set a Brave Search (or Google) API key!")
             self.errorState = True

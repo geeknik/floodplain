@@ -70,7 +70,7 @@ class SpiderFootPluginLogger(logging.Logger):
                 sio.close()
             rv = (co.co_filename, f.f_lineno, co.co_name, sinfo)
             break
-        return rv  # noqa R504
+        return rv
 
 # end of logging overrides
 

@@ -4,8 +4,7 @@ import unittest
 import urllib.parse
 from unittest.mock import MagicMock
 
-from floodplain.websearch import (BraveSearch, GoogleCustomSearch, WebSearchFatal,
-                                  cleanUrls, hostMatches, providerFromOpts)
+from floodplain.websearch import BraveSearch, WebSearchFatal, cleanUrls, hostMatches, providerFromOpts
 
 KEY = "brave-secret-key"
 
@@ -118,35 +117,15 @@ class TestBraveSearch(unittest.TestCase):
                 sf.fetchUrl.assert_not_called()
 
 
-class TestGoogleCustomSearch(unittest.TestCase):
-
-    def test_query_is_encoded_not_injectable(self):
-        sf = MagicMock()
-        sf.fetchUrl.return_value = {'code': '200', 'content': json.dumps({'items': [{'link': 'https://www.example.com/'}]})}
-        res = GoogleCustomSearch(sf, "gkey", "cse", 10).search("site:example.com&key=attacker&cx=evil", 10)
-        url = sf.fetchUrl.call_args[0][0]
-        qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
-        self.assertEqual(qs['key'], ['gkey'])
-        self.assertEqual(qs['cx'], ['cse'])
-        self.assertEqual(qs['q'], ['site:example.com&key=attacker&cx=evil'])
-        self.assertEqual(res['urls'], ['https://www.example.com/'])
-        self.assertEqual(res['provider'], 'Google')
-
-
 class TestProviderFromOpts(unittest.TestCase):
 
     def test_selection(self):
         sf = MagicMock()
-        self.assertIsInstance(providerFromOpts(sf, {'brave_api_key': 'b', 'google_api_key': 'g', 'google_cse_id': 'c'}), BraveSearch)
-        self.assertIsInstance(providerFromOpts(sf, {'brave_api_key': '', 'google_api_key': 'g', 'google_cse_id': 'c'}), GoogleCustomSearch)
-        self.assertIsNone(providerFromOpts(sf, {'brave_api_key': '', 'google_api_key': 'g', 'google_cse_id': ''}))
+        self.assertIsInstance(providerFromOpts(sf, {'brave_api_key': 'b'}), BraveSearch)
+        self.assertIsNone(providerFromOpts(sf, {'brave_api_key': ''}))
         self.assertIsNone(providerFromOpts(sf, {}))
-        g = providerFromOpts(sf, {'api_key': 'g', 'cse_id': 'c'}, google_key_opt='api_key', google_cse_opt='cse_id')
-        self.assertIsInstance(g, GoogleCustomSearch)
 
-    def test_google_key_is_never_sent_to_brave(self):
+    def test_leftover_google_options_are_never_used(self):
+        # Databases from older versions may still hold Google keys.
         sf = MagicMock()
-        sf.fetchUrl.return_value = brave_page(["https://e.example/"])
-        providerFromOpts(sf, {'brave_api_key': 'b', 'google_api_key': 'GOOGLEKEY', 'google_cse_id': 'c'}).search("q")
-        args, kwargs = sf.fetchUrl.call_args
-        self.assertNotIn('GOOGLEKEY', args[0] + json.dumps(kwargs.get('headers', {})))
+        self.assertIsNone(providerFromOpts(sf, {'api_key': 'g', 'cse_id': 'c', 'google_api_key': 'g', 'google_cse_id': 'c'}))

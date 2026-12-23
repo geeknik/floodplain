@@ -166,7 +166,7 @@ def main() -> None:
     try:
         mod_dir = os.path.dirname(os.path.abspath(__file__)) + '/modules/'
         sfModules = SpiderFootHelpers.loadModulesAsDict(mod_dir, ['sfp_template.py'])
-    except BaseException as e:
+    except Exception as e:
         log.critical(f"Failed to load modules: {e}", exc_info=True)
         sys.exit(-1)
 
@@ -179,7 +179,7 @@ def main() -> None:
     try:
         correlations_dir = os.path.dirname(os.path.abspath(__file__)) + '/correlations/'
         correlationRulesRaw = SpiderFootHelpers.loadCorrelationRulesRaw(correlations_dir, ['template.yaml'])
-    except BaseException as e:
+    except Exception as e:
         log.critical(f"Failed to load correlation rules: {e}", exc_info=True)
         sys.exit(-1)
 
@@ -259,7 +259,7 @@ def main() -> None:
     if args.l:
         try:
             (host, port) = args.l.split(":")
-        except BaseException:
+        except Exception:
             log.critical("Invalid ip:port format.")
             sys.exit(-1)
 
@@ -313,14 +313,14 @@ def start_scan(sfConfig: dict, sfModules: dict, args, loggingQueue) -> None:
         log.error("-D can only be used when using the csv output format.")
         sys.exit(-1)
 
-    target = args.s
-    # Usernames and names - quoted on the commandline - won't have quotes,
-    # so add them.
-    if " " in target:
-        target = f"\"{target}\""
-    if "." not in target and not target.startswith("+") and '"' not in target:
-        target = f"\"{target}\""
+    target = SpiderFootHelpers.normaliseTarget(args.s)
     targetType = SpiderFootHelpers.targetTypeFromString(target)
+    # The shell strips the quotes that mark usernames and human names, so add
+    # them back, but only when the target isn't recognised as anything else.
+    # ASNs, IPv6 and Bitcoin addresses contain no dots either.
+    if not targetType and '"' not in target and (" " in target or ("." not in target and not target.startswith("+"))):
+        target = f'"{target}"'
+        targetType = SpiderFootHelpers.targetTypeFromString(target)
 
     if not targetType:
         log.error(f"Could not determine target type. Invalid target: {target}")
@@ -471,7 +471,7 @@ def start_scan(sfConfig: dict, sfModules: dict, args, loggingQueue) -> None:
         p = mp.Process(target=startSpiderFootScanner, args=(loggingQueue, scanName, scanId, target, targetType, modlist, cfg))
         p.daemon = True
         p.start()
-    except BaseException as e:
+    except Exception as e:
         log.error(f"Scan [{scanId}] failed: {e}")
         sys.exit(-1)
 
@@ -666,9 +666,6 @@ def handle_abort(signal, frame) -> None:
         frame: TBD
     """
     log = logging.getLogger(f"floodplain.{__name__}")
-
-    global dbh
-    global scanId
 
     if scanId and dbh:
         log.info(f"Aborting scan [{scanId}] ...")

@@ -330,6 +330,25 @@ class SpiderFootHelpers():
         return correlationRulesRaw
 
     @staticmethod
+    def normaliseTarget(target: str) -> str:
+        """Convert equivalent spellings of a scan target to the form modules expect.
+
+        ``AS1234`` is the usual way to write an ASN; modules expect ``1234``.
+        Quoted targets are usernames or human names and are never changed.
+
+        Args:
+            target (str): scan target seed input
+
+        Returns:
+            str: normalised target
+        """
+        if not isinstance(target, str):
+            return target
+        target = target.strip()
+        asn = re.fullmatch(r"AS([0-9]{1,10})", target, re.IGNORECASE | re.ASCII)
+        return asn.group(1) if asn else target
+
+    @staticmethod
     def targetTypeFromString(target: str) -> typing.Optional[str]:
         """Return the scan target seed data type for the specified scan target input.
 
@@ -484,7 +503,7 @@ class SpiderFootHelpers():
                 with resources.open_text('floodplain.dicts.ispell', f"{d}.dict", errors='ignore') as dict_file:
                     for w in dict_file.readlines():
                         words.add(w.strip().lower().split('/')[0])
-            except BaseException as e:
+            except Exception as e:
                 raise IOError(f"Could not read wordlist file '{d}.dict'") from e
 
         return words
@@ -512,7 +531,7 @@ class SpiderFootHelpers():
                 with resources.open_text('floodplain.dicts.ispell', f"{d}.dict", errors='ignore') as dict_file:
                     for w in dict_file.readlines():
                         words.add(w.strip().lower().split('/')[0])
-            except BaseException as e:
+            except Exception as e:
                 raise IOError(f"Could not read wordlist file '{d}.dict'") from e
 
         return words
@@ -540,7 +559,7 @@ class SpiderFootHelpers():
                 with resources.open_text('floodplain.dicts', f"{d}.txt", errors='ignore') as dict_file:
                     for w in dict_file.readlines():
                         words.add(w.strip().lower().split('/')[0])
-            except BaseException as e:
+            except Exception as e:
                 raise IOError(f"Could not read wordlist file '{d}.txt'") from e
 
         return words
@@ -944,12 +963,12 @@ class SpiderFootHelpers():
                 for lnk in BeautifulSoup(data, features="lxml", parse_only=SoupStrainer(t)).find_all(t):
                     if lnk.has_attr(tags[t]):
                         links.append(lnk[tags[t]])
-        except BaseException:
+        except Exception:
             return returnLinks
 
         try:
             proto = url.split(":")[0]
-        except BaseException:
+        except Exception:
             proto = "http"
 
         # Loop through all the URLs/links found

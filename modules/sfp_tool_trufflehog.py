@@ -86,10 +86,8 @@ class sfp_tool_trufflehog(SpiderFootPlugin):
             process: subprocess to stop
         """
         if process.poll() is None:
-            try:
+            with suppress(ProcessLookupError):
                 process.kill()
-            except ProcessLookupError:
-                pass
         process.wait()
 
     def _emit_output_row(self, row: bytes, url: str, event) -> bool:
@@ -253,10 +251,8 @@ class sfp_tool_trufflehog(SpiderFootPlugin):
             self._stream_process_output(p, url, event)
         except Exception as e:
             if p is not None:
-                try:
+                with suppress(Exception):
                     self._kill_and_reap(p)
-                except Exception:
-                    pass
             self.error(f"Unable to run trufflehog: {e}")
             return
         finally:

@@ -129,7 +129,7 @@ class sfp_tool_testsslsh(SpiderFootPlugin):
                     return
                 for addr in net.iter_hosts():
                     targets.append(str(addr))
-        except BaseException as e:
+        except Exception as e:
             self.error(f"Strange netblock identified, unable to parse: {eventData} ({e})")
             return
 
@@ -206,10 +206,8 @@ class sfp_tool_testsslsh(SpiderFootPlugin):
                     self.error(f"Could not parse testssl.sh output as JSON: {e}\nstderr: {stderr}\nstdout: {stdout}")
                     continue
             finally:
-                try:
+                with suppress(FileNotFoundError):
                     os.unlink(fname)
-                except FileNotFoundError:
-                    pass
 
             if not result_json:
                 self.debug(f"testssl.sh returned no output for {target}")

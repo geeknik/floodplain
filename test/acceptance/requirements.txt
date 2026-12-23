@@ -6,7 +6,7 @@
 # GitHub's dependency graph only re-parses a manifest when that file changes,
 # so after bumping pins in an included file, edit this header (e.g. the date
 # below) in the same commit or Dependabot keeps stale alerts open.
-# Last synced with included pins: 2026-11-07
+# Last synced with included pins: 2026-12-23
 -r ../requirements.txt
 robotframework==7.5.1
 robotframework-seleniumlibrary==6.9.0

@@ -4,18 +4,13 @@ Modules ask for results through one small interface instead of calling a
 specific search API, so a provider can be added or retired in one place.
 
 Providers:
-    * ``BraveSearch`` — Brave Search API (default).
-    * ``GoogleCustomSearch`` — Google Custom Search JSON API. Closed to new
-      customers and discontinued by Google on 2027-01-01; kept only so
-      existing keys keep working until then. Remove after the cutoff.
+    * ``BraveSearch`` — Brave Search API.
 
 Threat model:
     * Queries contain scan targets (domains, names, emails) and are sent to
       the selected third party. That is inherent to the feature; nothing
       else is sent.
-    * API keys travel in request headers where the provider allows it
-      (Brave). Google only accepts a query-string key, which sflib redacts
-      from every log line.
+    * API keys travel in request headers, never in the URL.
     * Responses are untrusted: size-bounded, JSON-validated, and only
       well-formed http(s) URLs are returned, de-duplicated and capped.
 """
@@ -233,64 +228,19 @@ class BraveSearch(WebSearchProvider):
         return urls, more
 
 
-class GoogleCustomSearch(WebSearchProvider):
-    """Google Custom Search JSON API (discontinued 2027-01-01).
-
-    https://developers.google.com/custom-search/v1/overview
-    """
-
-    name = "Google"
-    API_URL = "https://www.googleapis.com/customsearch/v1"
-    PAGE_SIZE = 10
-    MAX_PAGES = 1
-
-    def __init__(self, sf, api_key: str, cse_id: str, timeout: int = 15, useragent: str = "Floodplain"):
-        super().__init__(sf, api_key, timeout, useragent)
-        self.cse_id = cse_id
-
-    def _fetchPage(self, query: str, page: int):
-        params = urllib.parse.urlencode({'q': query, 'cx': self.cse_id, 'key': self.api_key})
-        res = self.sf.fetchUrl(
-            f"{self.API_URL}?{params}",
-            timeout=self.timeout,
-            useragent=self.useragent,
-            sizeLimit=MAX_RESPONSE_BYTES,
-        )
-        content = self._checkStatus(res)
-        if content is None:
-            return None, False
-        try:
-            data = json.loads(content)
-        except (ValueError, TypeError):
-            return None, False
-        items = data.get('items') if isinstance(data, dict) else None
-        if not isinstance(items, list):
-            return [], False
-        return [i.get('link') for i in items if isinstance(i, dict)], False
-
-
-def providerFromOpts(sf, opts: dict, google_key_opt: str = 'google_api_key',
-                     google_cse_opt: str = 'google_cse_id') -> Optional[WebSearchProvider]:
+def providerFromOpts(sf, opts: dict) -> Optional[WebSearchProvider]:
     """Pick a provider from module options.
 
-    Brave is used when ``brave_api_key`` is set; otherwise Google Custom
-    Search when its key (and engine ID) are set; otherwise None. Each
-    provider has its own key option so a key is never sent to the wrong
-    service.
+    Each provider has its own key option (``brave_api_key``), so a key can
+    never be sent to the wrong service.
 
     Args:
         sf: SpiderFoot instance (provides fetchUrl)
         opts (dict): module options
-        google_key_opt (str): option name holding the Google API key
-        google_cse_opt (str): option name holding the Google engine ID
 
     Returns:
         WebSearchProvider: provider, or None if no key is configured
     """
-    timeout = opts.get('_fetchtimeout', 15)
-    useragent = opts.get('_useragent', "Floodplain")
     if opts.get('brave_api_key'):
-        return BraveSearch(sf, opts['brave_api_key'], timeout, useragent)
-    if opts.get(google_key_opt) and opts.get(google_cse_opt):
-        return GoogleCustomSearch(sf, opts[google_key_opt], opts[google_cse_opt], timeout, useragent)
+        return BraveSearch(sf, opts['brave_api_key'], opts.get('_fetchtimeout', 15), opts.get('_useragent', "Floodplain"))
     return None

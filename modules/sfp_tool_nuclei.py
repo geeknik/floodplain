@@ -127,7 +127,7 @@ class sfp_tool_nuclei(SpiderFootPlugin):
                     if IPNetwork(eventData) in IPNetwork(addr):
                         self.debug(f"Skipping {eventData} as already within a scanned range.")
                         return
-                except BaseException:
+                except Exception:
                     # self.results will also contain hostnames
                     continue
 
@@ -148,7 +148,7 @@ class sfp_tool_nuclei(SpiderFootPlugin):
                 for addr in IPNetwork(eventData).iter_hosts():
                     target += str(addr) + "\n"
                     timeout += 240
-        except BaseException as e:
+        except Exception as e:
             self.error(f"Strange netblock identified, unable to parse: {eventData} ({e})")
             return
 
@@ -184,7 +184,7 @@ class sfp_tool_nuclei(SpiderFootPlugin):
                 stdout, stderr = p.communicate()
                 self.debug("Timed out waiting for Nuclei to finish")
                 return
-        except BaseException as e:
+        except Exception as e:
             self.error(f"Unable to run Nuclei: {e}")
             return
 

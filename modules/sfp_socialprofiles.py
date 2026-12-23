@@ -15,7 +15,7 @@ import re
 import urllib.parse
 
 from floodplain import SpiderFootEvent, SpiderFootPlugin
-from floodplain.websearch import BraveSearch, GoogleCustomSearch, WebSearchFatal, hostMatches
+from floodplain.websearch import WebSearchFatal, hostMatches, providerFromOpts
 
 # Site name -> (search query template, profile domain, profile URL patterns).
 # Queries are URL-encoded by the search provider; patterns run against result
@@ -46,40 +46,30 @@ class sfp_socialprofiles(SpiderFootPlugin):
             'website': "https://brave.com/search/api/",
             'model': "FREE_AUTH_LIMITED",
             'references': [
-                "https://api-dashboard.search.brave.com/documentation/services/web-search",
-                "https://developers.google.com/custom-search/v1/overview"
+                "https://api-dashboard.search.brave.com/documentation/services/web-search"
             ],
             'apiKeyInstructions': [
-                "Recommended: Brave Search API",
                 "Visit https://api-dashboard.search.brave.com and create an account",
                 "Subscribe to the Search plan (includes $5 of free credit each month, about 1,000 requests)",
-                "Open 'API Keys', create a key and set it as brave_api_key",
-                "Legacy (until 2027-01-01): set method to 'google' with an existing Google Custom Search API key and engine ID"
+                "Open 'API Keys', create a key and set it as brave_api_key"
             ],
             'favIcon': "https://brave.com/static-assets/images/brave-favicon.png",
-            'description': "Searches the web (Brave Search API, or Google Custom Search until it is "
-            "discontinued on 2027-01-01) for social media profiles matching human names found in the scan.",
+            'description': "Searches the web (Brave Search API) for social media profiles matching human names found in the scan.",
         }
     }
 
     # Default options
     opts = {
-        "method": "brave",
         "max_results": 20,
         "tighten": True,
         "brave_api_key": "",
-        "google_api_key": "",
-        "google_cse_id": "013611106330597893267:tfgl3wxdtbp",
     }
 
     # Option descriptions
     optdescs = {
-        "method": "Search engine to use: 'brave' (default) or 'google' (discontinued 2027-01-01).",
         "max_results": "Maximum search results to inspect per site (20 per billed Brave request, up to 100).",
         "tighten": "Tighten results by expecting to find the keyword of the target domain mentioned in the social media profile page results?",
         "brave_api_key": "Brave Search API key.",
-        "google_api_key": "Google API Key (legacy).",
-        "google_cse_id": "Google Custom Search Engine ID (legacy).",
     }
 
     MAX_PROFILE_BYTES = 2 * 1024 * 1024
@@ -109,21 +99,6 @@ class sfp_socialprofiles(SpiderFootPlugin):
     def producedEvents(self):
         return ["SOCIAL_MEDIA", "RAW_RIR_DATA"]
 
-    def provider(self):
-        """Build the configured search provider.
-
-        Returns:
-            WebSearchProvider: provider, or None if not configured
-        """
-        method = str(self.opts.get("method", "brave")).lower()
-        timeout = self.opts.get("_fetchtimeout", 15)
-        useragent = self.opts.get("_useragent", "Floodplain")
-        if method == "brave" and self.opts.get("brave_api_key"):
-            return BraveSearch(self.sf, self.opts["brave_api_key"], timeout, useragent)
-        if method == "google" and self.opts.get("google_api_key") and self.opts.get("google_cse_id"):
-            return GoogleCustomSearch(self.sf, self.opts["google_api_key"], self.opts["google_cse_id"], timeout, useragent)
-        return None
-
     # Handle events sent to this module
     def handleEvent(self, event):
         eventName = event.eventType
@@ -135,10 +110,9 @@ class sfp_socialprofiles(SpiderFootPlugin):
 
         self.debug(f"Received event, {eventName}, from {srcModuleName}")
 
-        provider = self.provider()
+        provider = providerFromOpts(self.sf, self.opts)
         if provider is None:
-            self.error(f"You enabled sfp_socialprofiles but method '{self.opts.get('method')}' has no API key configured "
-                       "(use method 'brave' with brave_api_key).")
+            self.error("You enabled sfp_socialprofiles but did not set a Brave Search API key!")
             self.errorState = True
             return
 

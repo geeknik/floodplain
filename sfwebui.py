@@ -1440,6 +1440,7 @@ class SpiderFootWebUi:
 
             return self.error("Invalid request: no modules specified for scan.")
 
+        scantarget = SpiderFootHelpers.normaliseTarget(scantarget)
         targetType = SpiderFootHelpers.targetTypeFromString(scantarget)
         if targetType is None:
             if cherrypy.request.headers.get('Accept') and 'application/json' in cherrypy.request.headers.get('Accept'):

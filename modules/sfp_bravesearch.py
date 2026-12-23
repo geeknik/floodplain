@@ -7,9 +7,6 @@
 # Created:      2026-11-07
 # Licence:      MIT
 # -------------------------------------------------------------------------------
-#
-# Successor to sfp_googlesearch (Google Custom Search JSON API is discontinued
-# on 2027-01-01). Uses the shared spiderfoot.websearch interface.
 
 import json
 
