@@ -53,7 +53,7 @@ class bcolors:
 
 
 class SpiderFootCli(cmd.Cmd):
-    version = "0.2.1"  # must match floodplain/__version__.py (enforced by test_version_consistency.py)
+    version = "0.3.0"  # must match floodplain/__version__.py (enforced by test_version_consistency.py)
     pipecmd = None
     output = None
     modules = []
