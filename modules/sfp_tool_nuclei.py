@@ -94,6 +94,14 @@ class sfp_tool_nuclei(SpiderFootPlugin):
         if self.errorState:
             return
 
+        # Nuclei looks up names itself, whatever its proxy options.
+        try:
+            env = self.sf.toolEnvironment("Nuclei")
+        except ValueError as e:
+            self.error(str(e))
+            self.errorState = True
+            return
+
         if srcModuleName == "sfp_tool_nuclei":
             return
 
@@ -170,7 +178,7 @@ class sfp_tool_nuclei(SpiderFootPlugin):
                 "-etags",
                 "dos,fuzz,misc",
             ]
-            p = Popen(args, stdin=PIPE, stdout=PIPE, stderr=PIPE)
+            p = Popen(args, stdin=PIPE, stdout=PIPE, stderr=PIPE, env=env)
             try:
                 stdout, stderr = p.communicate(input=target.encode(sys.stdin.encoding), timeout=timeout)
                 if p.returncode == 0:

@@ -85,6 +85,14 @@ class sfp_tool_dnstwist(SpiderFootPlugin):
         if self.errorState:
             return
 
+        # DNSTwist looks up names itself.
+        try:
+            env = self.sf.toolEnvironment("DNSTwist")
+        except ValueError as e:
+            self.error(str(e))
+            self.errorState = True
+            return
+
         if eventData in self.results:
             self.debug(f"Skipping {eventData} as already scanned.")
             return
@@ -134,7 +142,7 @@ class sfp_tool_dnstwist(SpiderFootPlugin):
             cmd = [self.opts['pythonpath'], exe]
 
         try:
-            p = Popen(cmd + ["-f", "json", "-r", eventData], stdout=PIPE, stderr=PIPE)
+            p = Popen(cmd + ["-f", "json", "-r", eventData], stdout=PIPE, stderr=PIPE, env=env)
             stdout, stderr = p.communicate(input=None, timeout=300)
             if p.returncode == 0:
                 content = stdout

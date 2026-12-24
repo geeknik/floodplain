@@ -1,8 +1,11 @@
 # test_spiderfootscanner.py
 import pytest
+import socket
 import unittest
 import uuid
+from unittest.mock import PropertyMock, patch
 
+from sflib import SpiderFoot
 from sfscan import SpiderFootScanner
 
 
@@ -223,6 +226,36 @@ class TestSpiderFootScanner(unittest.TestCase):
 
         self.assertIn('Using proxy: http://127.0.0.1:8080', '\n'.join(logs.output))
         self.assertNotIn('S3CRET', '\n'.join(logs.output))
+
+    def _scanner_proxy(self, **options):
+        """Start a scanner with a proxy and return the proxy it set.
+
+        Args:
+            **options: proxy options
+
+        Returns:
+            str: proxy URL
+        """
+        opts = self.default_options | options | {'__modules__': dict()}
+        with patch.object(SpiderFoot, 'socksProxy', new_callable=PropertyMock, return_value=None) as proxy:
+            SpiderFootScanner("example scan name", str(uuid.uuid4()), "spiderfoot.net", "IP_ADDRESS", ['sfp__stor_db'], opts, start=False)
+        return next(call.args[0] for call in proxy.call_args_list if call.args)
+
+    def test_proxy_name_should_be_looked_up_once_without_the_proxy(self):
+        ipv4 = (socket.AF_INET, 1, 6, '', ('192.0.2.9', 1080))
+        ipv6 = (socket.AF_INET6, 1, 6, '', ('2001:db8::9', 1080, 0, 0))
+        for addresses, expected in (([ipv6, ipv4], 'socks5h://192.0.2.9:1080'), ([ipv6], 'socks5h://[2001:db8::9]:1080')):
+            with self.subTest(expected=expected), patch('sfscan.socket.getaddrinfo', return_value=addresses):
+                self.assertEqual(self._scanner_proxy(_socks1type='5', _socks2addr='proxy.example', _socks3port=''), expected)
+
+    def test_proxy_name_that_does_not_exist_should_fail_the_scan(self):
+        with patch('sfscan.socket.getaddrinfo', side_effect=socket.gaierror('unknown')), self.assertRaises(ValueError):
+            self._scanner_proxy(_socks1type='5', _socks2addr='proxy.example')
+
+    def test_proxy_credentials_should_be_encoded(self):
+        self.assertEqual(
+            self._scanner_proxy(_socks1type='HTTP', _socks2addr='127.0.0.1', _socks3port='1', _socks4user='a@b', _socks5pwd='p/?#%40'),
+            'http://a%40b:p%2F%3F%23%40@127.0.0.1:1')
 
     def test_init_argument_globalOpts_proxy_without_port_should_set_proxy(self):
         """

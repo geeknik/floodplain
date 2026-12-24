@@ -3,6 +3,7 @@
 import time
 import unittest
 from unittest.mock import MagicMock, patch
+from urllib.parse import quote
 
 import pytest
 import requests
@@ -79,7 +80,7 @@ class TestFetchUrlErrorLogging(unittest.TestCase):
     def test_proxy_password_is_not_logged(self):
         sf = SpiderFoot(dict(self.default_options, _debug=True, __logging=True))
         for password in (SECRET, f"a@{SECRET}", f"a/{SECRET}", f"a#{SECRET}", f"a {SECRET}"):
-            sf.socksProxy = f"socks5h://user:{password}@127.0.0.1:1"
+            sf.socksProxy = f"socks5h://user:{quote(password, safe='')}@127.0.0.1:1"
             for arguments in ({}, {'headOnly': True}, {'postData': 'x'}, {'noLog': True}):
                 with self.subTest(password=password, arguments=arguments), \
                         self.assertLogs(sf.log, level='DEBUG') as logs:

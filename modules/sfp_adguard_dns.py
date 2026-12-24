@@ -11,8 +11,6 @@
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import dns.resolver
-
 from floodplain import SpiderFootEvent, SpiderFootPlugin
 
 
@@ -68,8 +66,7 @@ class sfp_adguard_dns(SpiderFootPlugin):
         ]
 
     def queryDefaultDNS(self, qaddr):
-        res = dns.resolver.Resolver()
-        res.nameservers = ["94.140.14.14", "94.140.15.15"]
+        res = self.sf.dnsResolver(["94.140.14.14", "94.140.15.15"])
 
         try:
             return res.resolve(qaddr)
@@ -79,8 +76,7 @@ class sfp_adguard_dns(SpiderFootPlugin):
         return None
 
     def queryFamilyDNS(self, qaddr):
-        res = dns.resolver.Resolver()
-        res.nameservers = ["94.140.14.15", "94.140.15.16"]
+        res = self.sf.dnsResolver(["94.140.14.15", "94.140.15.16"])
 
         try:
             return res.resolve(qaddr)

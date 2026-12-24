@@ -71,7 +71,7 @@ class TestModuleDnsZonexfer(unittest.TestCase):
             FakeRrset('www.example.com. 300 IN A 192.0.2.1')
         ])
 
-        with patch('modules.sfp_dnszonexfer.dns.query.xfr', return_value=iter([response])) as mockXfr:
+        with patch('sflib.dns.query.xfr', return_value=iter([response])) as mockXfr:
             module.handleEvent(self._providerEvent())
 
         mockXfr.assert_called_once_with('192.0.2.53', 'example.com', timeout=30, lifetime=30)
@@ -88,7 +88,7 @@ class TestModuleDnsZonexfer(unittest.TestCase):
             FakeRrset('www.example.com. 300 IN A 192.0.2.1', recordCount=2)
         ])
 
-        with patch('modules.sfp_dnszonexfer.dns.query.xfr', return_value=iter([response])):
+        with patch('sflib.dns.query.xfr', return_value=iter([response])):
             module.handleEvent(self._providerEvent())
 
         self.assertEqual([], emittedEvents)
@@ -102,7 +102,7 @@ class TestModuleDnsZonexfer(unittest.TestCase):
             FakeRrset('www.example.com. 300 IN A 192.0.2.1')
         ], wireSize=64)
 
-        with patch('modules.sfp_dnszonexfer.dns.query.xfr', return_value=iter([response])):
+        with patch('sflib.dns.query.xfr', return_value=iter([response])):
             module.handleEvent(self._providerEvent())
 
         self.assertEqual([], emittedEvents)
@@ -116,7 +116,7 @@ class TestModuleDnsZonexfer(unittest.TestCase):
             FakeRrset('www.example.com. 300 IN A 192.0.2.1')
         ])
 
-        with patch('modules.sfp_dnszonexfer.dns.query.xfr', return_value=iter([response])):
+        with patch('sflib.dns.query.xfr', return_value=iter([response])):
             module.handleEvent(self._providerEvent())
 
         self.assertEqual([], emittedEvents)
@@ -132,7 +132,7 @@ class TestModuleDnsZonexfer(unittest.TestCase):
             FakeRrset(record)
         ])
 
-        with patch('modules.sfp_dnszonexfer.dns.query.xfr', return_value=iter([response])):
+        with patch('sflib.dns.query.xfr', return_value=iter([response])):
             module.handleEvent(self._providerEvent())
 
         self.assertEqual([], emittedEvents)
@@ -147,7 +147,7 @@ class TestModuleDnsZonexfer(unittest.TestCase):
             FakeRrset('api.example.com. 300 IN CNAME www.example.com.')
         ])
 
-        with patch('modules.sfp_dnszonexfer.dns.query.xfr', return_value=iter([response])):
+        with patch('sflib.dns.query.xfr', return_value=iter([response])):
             module.handleEvent(self._providerEvent())
 
         self.assertEqual([], emittedEvents)
@@ -160,7 +160,7 @@ class TestModuleDnsZonexfer(unittest.TestCase):
             FakeRrset('www.example.com. 300 IN A 192.0.2.1')
         ])
 
-        with patch('modules.sfp_dnszonexfer.dns.query.xfr', return_value=iter([response])):
+        with patch('sflib.dns.query.xfr', return_value=iter([response])):
             with patch('modules.sfp_dnszonexfer.time.monotonic', side_effect=[0, 31]):
                 module.handleEvent(self._providerEvent())
 

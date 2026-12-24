@@ -4,6 +4,11 @@ import socketserver
 import threading
 from unittest.mock import patch
 
+import dns.message
+import dns.rcode
+import dns.rdatatype
+import dns.rrset
+
 
 class SocksServer(socketserver.ThreadingTCPServer):
     """Records requested destinations and answers them itself, without network access."""
@@ -20,6 +25,8 @@ class SocksServer(socketserver.ThreadingTCPServer):
         self.default_answer = ''
         self.banners = {}       # port to data sent on connecting
         self.refused = set()    # ports the proxy cannot connect to
+        self.records = {}       # (name, type) to DNS record data; (name, 'AXFR') to (name, type, data) tuples
+        self.lookups = []       # (DNS server, name, type) requested through the proxy
 
     @classmethod
     def start(cls, test):
@@ -53,6 +60,31 @@ class SocksServer(socketserver.ThreadingTCPServer):
             test.addCleanup(patcher.stop)
         return server
 
+    def lookup(self, host, wire):
+        """Answer a DNS query from the configured records.
+
+        Args:
+            host (str): DNS server that was asked
+            wire (bytes): query
+
+        Returns:
+            bytes: response
+        """
+        query = dns.message.from_wire(wire)
+        name = query.question[0].name
+        record_type = dns.rdatatype.to_text(query.question[0].rdtype)
+        key = name.to_text(omit_final_dot=True)
+        self.lookups.append((host, key, record_type))
+        response = dns.message.make_response(query)
+        records = self.records.get((key, record_type), [])
+        if record_type == 'AXFR':
+            response.answer = [dns.rrset.from_text(owner, 300, 'IN', *record) for owner, *record in records]
+        elif records:
+            response.answer = [dns.rrset.from_text(name, 300, 'IN', record_type, *records)]
+        elif key not in {known for known, _ in self.records}:
+            response.set_rcode(dns.rcode.NXDOMAIN)
+        return response.to_wire()
+
 
 class _Handler(socketserver.StreamRequestHandler):
 
@@ -74,3 +106,14 @@ class _Handler(socketserver.StreamRequestHandler):
         if port == 43:
             self.server.queries.append(self.rfile.readline().decode().strip())
             self.wfile.write(self.server.answers.get(host, self.server.default_answer).encode())
+        elif port == 53:
+            while size := int.from_bytes(self.rfile.read(2), 'big'):
+                answer = self.server.lookup(host, self.rfile.read(size))
+                self.wfile.write(len(answer).to_bytes(2, 'big') + answer)
+        elif port == 80:
+            size = 0
+            while line := self.rfile.readline().strip().lower():
+                if line.startswith(b'content-length:'):
+                    size = int(line.split(b':')[1])
+            answer = self.server.lookup(host, self.rfile.read(size))
+            self.wfile.write(f'HTTP/1.1 200 OK\r\nContent-Length: {len(answer)}\r\n\r\n'.encode() + answer)

@@ -80,6 +80,13 @@ class sfp_tool_cmseek(SpiderFootPlugin):
         if self.errorState:
             return
 
+        try:
+            env = self.sf.toolEnvironment("CMSeeK", 'http')
+        except ValueError as e:
+            self.error(str(e))
+            self.errorState = True
+            return
+
         if eventData in self.results:
             self.debug(f"Skipping {eventData} as already scanned.")
             return
@@ -122,7 +129,7 @@ class sfp_tool_cmseek(SpiderFootPlugin):
             eventData
         ]
         try:
-            p = Popen(args, stdout=PIPE, stderr=PIPE)
+            p = Popen(args, stdout=PIPE, stderr=PIPE, env=env)
             stdout, stderr = p.communicate(input=None, timeout=600)
         except TimeoutExpired:
             p.kill()

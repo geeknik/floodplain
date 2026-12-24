@@ -3,6 +3,42 @@
 Versions follow SemVer. Before `1.0.0`, a minor version bump may contain
 breaking changes.
 
+## Unreleased
+
+Upgrade if you scan through a proxy.
+
+### Security
+
+- DNS lookups now go through the configured proxy, or fail. Before, whoever ran
+  your DNS server could see which names you were investigating. This covers every
+  module, including DNS blocklists and zone transfers.
+- External tools (`sfp_tool_*`) use the proxy or do not run. Before, they
+  connected to the target directly.
+  - CMSeeK, retire.js and testssl.sh run with an HTTP proxy only (testssl.sh:
+    only one without a login). TruffleHog and wafw00f run with any proxy.
+  - DNSTwist, nbtscan, Nmap, Nuclei, onesixtyone, snallygaster and WhatWeb do not
+    run while a proxy is set: they cannot use one, or still connect or look up
+    names directly when they do.
+
+### Changed
+
+- With a proxy, lookups ask the public DNS servers 1.1.1.1 and 8.8.8.8, over HTTPS
+  or else TCP, because proxies do not carry normal DNS and cannot reach a DNS
+  server on your network. Set "DNS server" to use another one that the proxy can
+  reach over TCP port 53.
+- With a SOCKS5 proxy, the proxy looks up the names of web servers, as with TOR.
+- A scan fails at the start if the proxy's own name cannot be looked up.
+
+### Fixed
+
+- `sfp_quad9`, `sfp_comodo` and `sfp_cleanbrowsing` reported a host as malicious
+  when their DNS server could not be reached, or when the host only had an IPv6
+  address.
+- `sfp_dnscommonsrv` found nothing, because every lookup failed with an error.
+- `sfp_tool_retirejs` found nothing with retire.js 6, the version in the full
+  Docker image.
+- A proxy user name or password may contain characters such as `/`, `#` and `@`.
+
 ## 0.2.1 (2026-12-23)
 
 Upgrade if you scan through a proxy.

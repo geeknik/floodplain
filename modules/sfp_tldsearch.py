@@ -15,8 +15,6 @@ import random
 import threading
 import time
 
-import dns.resolver
-
 from floodplain import SpiderFootEvent, SpiderFootPlugin
 
 
@@ -71,13 +69,6 @@ class sfp_tldsearch(SpiderFootPlugin):
         return ["SIMILARDOMAIN"]
 
     def tryTld(self, target, tld):
-        resolver = dns.resolver.Resolver()
-        resolver.timeout = 1
-        resolver.lifetime = 1
-        resolver.search = list()
-        if self.opts.get('_dnsserver', "") != "":
-            resolver.nameservers = [self.opts['_dnsserver']]
-
         if self.opts['skipwildcards'] and self.sf.checkDnsWildcard(tld):
             return
 

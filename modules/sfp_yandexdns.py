@@ -11,8 +11,6 @@
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import dns.resolver
-
 from floodplain import SpiderFootEvent, SpiderFootPlugin
 
 
@@ -83,8 +81,7 @@ class sfp_yandexdns(SpiderFootPlugin):
         if not qaddr:
             return None
 
-        res = dns.resolver.Resolver()
-        res.nameservers = ["77.88.8.7", "77.88.8.3"]
+        res = self.sf.dnsResolver(["77.88.8.7", "77.88.8.3"])
 
         try:
             return res.resolve(qaddr)

@@ -1,5 +1,6 @@
 import os
 
+import dns.resolver
 import pytest
 from floodplain import SpiderFootHelpers
 
@@ -50,3 +51,14 @@ def default_options(request):
         "cli.password": "",
         "cli.server_baseurl": "http://127.0.0.1:5001"
     }
+
+
+@pytest.fixture(autouse=True)
+def restore_dns():
+    """Undo the DNS settings that a proxy makes for the whole process.
+
+    Yields:
+        None: nothing
+    """
+    yield
+    dns.resolver.restore_system_resolver()

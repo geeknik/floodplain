@@ -13,8 +13,6 @@
 
 import re
 
-import dns.query
-import dns.rdatatype
 import dns.resolver
 
 from floodplain import SpiderFootEvent, SpiderFootPlugin
@@ -92,23 +90,15 @@ class sfp_dnsraw(SpiderFootPlugin):
             'TXT': r'\S+\s+TXT\s+\"(.[^\"]*)"'
         }
 
+        resolver = self.sf.dnsResolver()
         for rec in list(recs.keys()):
             if self.checkForStop():
                 return
 
             try:
-                req = dns.message.make_query(eventData, dns.rdatatype.from_text(rec))
-
-                if self.opts.get('_dnsserver', "") != "":
-                    n = self.opts['_dnsserver']
-                else:
-                    ns = dns.resolver.get_default_resolver()
-                    n = ns.nameservers[0]
-
-                res = dns.query.udp(req, n, timeout=30)
-
-                if not len(res.answer):
-                    continue
+                res = resolver.resolve(eventData, rec, raise_on_no_answer=False, lifetime=30).response
+            except dns.resolver.NXDOMAIN:
+                continue
             except Exception as e:
                 self.error(f"Failed to obtain DNS response for {eventData} ({e})")
                 continue

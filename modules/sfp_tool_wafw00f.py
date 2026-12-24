@@ -71,6 +71,13 @@ class sfp_tool_wafw00f(SpiderFootPlugin):
         if self.errorState:
             return
 
+        try:
+            env = self.sf.toolEnvironment("wafw00f", 'http', 'socks4', 'socks5')
+        except ValueError as e:
+            self.error(str(e))
+            self.errorState = True
+            return
+
         if eventData in self.results:
             self.debug(f"Skipping {eventData} as already scanned.")
             return
@@ -107,7 +114,7 @@ class sfp_tool_wafw00f(SpiderFootPlugin):
             url
         ]
         try:
-            p = Popen(args, stdout=PIPE, stderr=PIPE)
+            p = Popen(args, stdout=PIPE, stderr=PIPE, env=env)
             stdout, stderr = p.communicate(input=None, timeout=300)
         except TimeoutExpired:
             p.kill()

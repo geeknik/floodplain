@@ -80,6 +80,14 @@ class sfp_tool_nbtscan(SpiderFootPlugin):
         if self.errorState:
             return
 
+        # nbtscan uses UDP.
+        try:
+            env = self.sf.toolEnvironment("nbtscan")
+        except ValueError as e:
+            self.error(str(e))
+            self.errorState = True
+            return
+
         if srcModuleName == "sfp_tool_nbtscan":
             self.debug("Skipping event from myself.")
             return
@@ -133,7 +141,7 @@ class sfp_tool_nbtscan(SpiderFootPlugin):
         ]
 
         try:
-            p = Popen(args, stdout=PIPE, stderr=PIPE)
+            p = Popen(args, stdout=PIPE, stderr=PIPE, env=env)
             out, _ = p.communicate(input=None, timeout=timeout)
             stdout = out.decode(sys.stdin.encoding)
         except TimeoutExpired:

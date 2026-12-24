@@ -93,6 +93,13 @@ class sfp_tool_testsslsh(SpiderFootPlugin):
         if self.errorState:
             return
 
+        try:
+            env = self.sf.toolEnvironment("testssl.sh", 'http', login=False)
+        except ValueError as e:
+            self.error(str(e))
+            self.errorState = True
+            return
+
         if srcModuleName == "sfp_tool_testsslsh":
             self.debug("Skipping event from myself.")
             return
@@ -172,8 +179,11 @@ class sfp_tool_testsslsh(SpiderFootPlugin):
                     fname,
                     target
                 ]
+                if env:
+                    # Use the proxy in the environment, also to look up names.
+                    args[1:1] = ["--proxy", "auto", "--ip", "proxy", "--nodns", "none"]
                 try:
-                    p = Popen(args, stdout=PIPE, stderr=PIPE)
+                    p = Popen(args, stdout=PIPE, stderr=PIPE, env=env)
                     out, stderr = p.communicate(input=None, timeout=300)
                     stdout = out.decode(sys.stdin.encoding)
                 except TimeoutExpired:

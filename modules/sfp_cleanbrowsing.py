@@ -81,49 +81,43 @@ class sfp_cleanbrowsing(SpiderFootPlugin):
         ]
 
     def queryFamilyDNS(self, qaddr):
-        res = dns.resolver.Resolver()
-        res.nameservers = ["185.228.168.168", "185.228.168.169"]
+        res = self.sf.dnsResolver(["185.228.168.168", "185.228.168.169"])
 
         try:
             addrs = res.resolve(qaddr)
             self.debug(f"Addresses returned: {addrs}")
-        except Exception:
-            self.debug(f"Unable to resolve {qaddr}")
+        except dns.resolver.NXDOMAIN:
             return False
-
-        if addrs:
-            return True
-        return False
+        except Exception as e:
+            # The server did not say that the name is blocked.
+            self.debug(f"Unable to resolve {qaddr} ({e})")
+        return True
 
     def queryAdultDNS(self, qaddr):
-        res = dns.resolver.Resolver()
-        res.nameservers = ["185.228.168.10", "185.228.169.11"]
+        res = self.sf.dnsResolver(["185.228.168.10", "185.228.169.11"])
 
         try:
             addrs = res.resolve(qaddr)
             self.debug(f"Addresses returned: {addrs}")
-        except Exception:
-            self.debug(f"Unable to resolve {qaddr}")
+        except dns.resolver.NXDOMAIN:
             return False
-
-        if addrs:
-            return True
-        return False
+        except Exception as e:
+            # The server did not say that the name is blocked.
+            self.debug(f"Unable to resolve {qaddr} ({e})")
+        return True
 
     def querySecurityDNS(self, qaddr):
-        res = dns.resolver.Resolver()
-        res.nameservers = ["185.228.168.9", "185.228.169.9"]
+        res = self.sf.dnsResolver(["185.228.168.9", "185.228.169.9"])
 
         try:
             addrs = res.resolve(qaddr)
             self.debug(f"Addresses returned: {addrs}")
-        except Exception:
-            self.debug(f"Unable to resolve {qaddr}")
+        except dns.resolver.NXDOMAIN:
             return False
-
-        if addrs:
-            return True
-        return False
+        except Exception as e:
+            # The server did not say that the name is blocked.
+            self.debug(f"Unable to resolve {qaddr} ({e})")
+        return True
 
     def handleEvent(self, event):
         eventName = event.eventType

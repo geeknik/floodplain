@@ -93,6 +93,14 @@ class sfp_tool_onesixtyone(SpiderFootPlugin):
         if self.errorState:
             return
 
+        # onesixtyone uses UDP.
+        try:
+            env = self.sf.toolEnvironment("onesixtyone")
+        except ValueError as e:
+            self.error(str(e))
+            self.errorState = True
+            return
+
         if srcModuleName == "sfp_tool_onesixtyone":
             self.debug("Skipping event from myself.")
             return
@@ -153,7 +161,7 @@ class sfp_tool_onesixtyone(SpiderFootPlugin):
                 target
             ]
             try:
-                p = Popen(args, stdout=PIPE, stderr=PIPE)
+                p = Popen(args, stdout=PIPE, stderr=PIPE, env=env)
                 out, stderr = p.communicate(input=None, timeout=60)
                 stdout = out.decode(sys.stdin.encoding)
             except TimeoutExpired:

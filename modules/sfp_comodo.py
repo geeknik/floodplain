@@ -75,19 +75,17 @@ class sfp_comodo(SpiderFootPlugin):
         ]
 
     def query(self, qaddr):
-        res = dns.resolver.Resolver()
-        res.nameservers = ["8.26.56.26", "8.20.247.20"]
+        res = self.sf.dnsResolver(["8.26.56.26", "8.20.247.20"])
 
         try:
             addrs = res.resolve(qaddr)
             self.debug(f"Addresses returned: {addrs}")
-        except Exception:
-            self.debug(f"Unable to resolve {qaddr}")
+        except dns.resolver.NXDOMAIN:
             return False
-
-        if addrs:
-            return True
-        return False
+        except Exception as e:
+            # The server did not say that the name is blocked.
+            self.debug(f"Unable to resolve {qaddr} ({e})")
+        return True
 
     def handleEvent(self, event):
         eventName = event.eventType

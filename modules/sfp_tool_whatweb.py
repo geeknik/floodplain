@@ -80,6 +80,14 @@ class sfp_tool_whatweb(SpiderFootPlugin):
         if self.errorState:
             return
 
+        # WhatWeb looks up names itself, whatever its proxy options.
+        try:
+            env = self.sf.toolEnvironment("WhatWeb")
+        except ValueError as e:
+            self.error(str(e))
+            self.errorState = True
+            return
+
         if eventData in self.results:
             self.debug("Skipping " + eventData + " as already scanned.")
             return
@@ -128,7 +136,7 @@ class sfp_tool_whatweb(SpiderFootPlugin):
             eventData
         ]
         try:
-            p = Popen(args, stdout=PIPE, stderr=PIPE)
+            p = Popen(args, stdout=PIPE, stderr=PIPE, env=env)
             stdout, stderr = p.communicate(input=None, timeout=300)
         except TimeoutExpired:
             p.kill()

@@ -11,8 +11,6 @@
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import dns.resolver
-
 from floodplain import SpiderFootEvent, SpiderFootPlugin
 
 
@@ -72,8 +70,7 @@ class sfp_cloudflaredns(SpiderFootPlugin):
         ]
 
     def queryFamilyDNS(self, qaddr):
-        res = dns.resolver.Resolver()
-        res.nameservers = ["1.1.1.3", "1.0.0.3"]
+        res = self.sf.dnsResolver(["1.1.1.3", "1.0.0.3"])
 
         try:
             return res.resolve(qaddr)
@@ -83,8 +80,7 @@ class sfp_cloudflaredns(SpiderFootPlugin):
         return None
 
     def queryMalwareDNS(self, qaddr):
-        res = dns.resolver.Resolver()
-        res.nameservers = ["1.1.1.2", "1.0.0.2"]
+        res = self.sf.dnsResolver(["1.1.1.2", "1.0.0.2"])
 
         try:
             return res.resolve(qaddr)

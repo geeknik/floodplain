@@ -104,6 +104,12 @@ Cache and logs default to `cache/` and `logs/` inside the data directory and can
 
 The web UI may run without a `passwd` file only on a loopback listener. For remote access, create a `passwd` file containing one `username:password` line per user and use TLS or an authenticated TLS terminator. `FLOODPLAIN_INSECURE_LISTEN=1` is an explicit development-only override for isolated deployments; the supplied Compose configuration combines it with a `127.0.0.1` host-port binding.
 
+#### Using a proxy
+
+Set a SOCKS4, SOCKS5, HTTP or TOR proxy under *Settings* > *Global*. Scans then connect only through it, and anything that cannot use it fails rather than connect directly. This includes DNS lookups, which ask the public servers 1.1.1.1 and 8.8.8.8 over HTTPS (or TCP) unless you set a DNS server.
+
+External tools run only if they send all of their traffic through your type of proxy: TruffleHog and wafw00f with any proxy; CMSeeK, retire.js and testssl.sh with an HTTP proxy. The others do not run while a proxy is set. AI triage of results is not part of a scan and contacts OpenRouter without the proxy.
+
 ### WRITING CORRELATION RULES
 
 There exists a comprehensive write-up and reference of the correlation rule-set (inherited from SpiderFoot 4.0) [here](/correlations/README.md).

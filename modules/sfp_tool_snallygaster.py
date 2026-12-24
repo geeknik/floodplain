@@ -82,6 +82,14 @@ class sfp_tool_snallygaster(SpiderFootPlugin):
         if self.errorState:
             return
 
+        # snallygaster has no proxy option.
+        try:
+            env = self.sf.toolEnvironment("snallygaster")
+        except ValueError as e:
+            self.error(str(e))
+            self.errorState = True
+            return
+
         if eventData in self.results:
             self.debug(f"Skipping {eventData} as already scanned.")
             return
@@ -113,7 +121,7 @@ class sfp_tool_snallygaster(SpiderFootPlugin):
             eventData
         ]
         try:
-            p = Popen(args, stdout=PIPE, stderr=PIPE)
+            p = Popen(args, stdout=PIPE, stderr=PIPE, env=env)
             out, stderr = p.communicate(input=None, timeout=600)
             stdout = out.decode(sys.stdin.encoding)
         except TimeoutExpired:

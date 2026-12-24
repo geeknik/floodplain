@@ -13,8 +13,6 @@
 import re
 import time
 
-import dns.query
-
 from floodplain import SpiderFootEvent, SpiderFootPlugin
 
 
@@ -148,10 +146,6 @@ class sfp_dnszonexfer(SpiderFootPlugin):
 
         self.events[eventDataHash] = True
 
-        res = dns.resolver.Resolver()
-        if self.opts.get('_dnsserver', "") != "":
-            res.nameservers = [self.opts['_dnsserver']]
-
         # Get the name server's IP. This is to avoid DNS leaks
         # when attempting to resolve the name server during
         # the zone transfer.
@@ -176,7 +170,7 @@ class sfp_dnszonexfer(SpiderFootPlugin):
             try:
                 timeout = int(self.opts["timeout"])
                 deadline = time.monotonic() + timeout
-                transfer = dns.query.xfr(nsip, name, timeout=timeout, lifetime=timeout)
+                transfer = self.sf.dnsTransfer(nsip, name, timeout)
                 records, internetNames = self._consumeZoneTransfer(transfer, name, deadline)
 
                 evt = SpiderFootEvent("RAW_DNS_RECORDS", "\n".join(records), self.__name__, parentEvent)

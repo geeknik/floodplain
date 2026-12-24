@@ -162,7 +162,7 @@ class TestModuleToolTrufflehogV3(unittest.TestCase):
             popen, _, _ = self._run(f.read())
         args = popen.call_args[0][0]
         self.assertEqual(args[1:], ['git', '--json', '--no-update', '--no-verification', '--', REPO])
-        self.assertEqual(popen.call_args.kwargs, {'stdout': PIPE, 'stderr': DEVNULL})
+        self.assertEqual(popen.call_args.kwargs, {'stdout': PIPE, 'stderr': DEVNULL, 'env': None})
 
     def test_parses_real_v3_findings_and_masks_secrets(self):
         with open(FIXTURE, "rb") as f:

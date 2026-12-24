@@ -11,8 +11,6 @@
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import dns.resolver
-
 from floodplain import SpiderFootEvent, SpiderFootPlugin
 
 
@@ -87,8 +85,7 @@ class sfp_opendns(SpiderFootPlugin):
         if not qaddr:
             return None
 
-        res = dns.resolver.Resolver()
-        res.nameservers = ["208.67.222.123", "208.67.220.123"]
+        res = self.sf.dnsResolver(["208.67.222.123", "208.67.220.123"])
 
         try:
             return res.resolve(qaddr)

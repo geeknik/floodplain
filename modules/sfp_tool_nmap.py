@@ -89,6 +89,14 @@ class sfp_tool_nmap(SpiderFootPlugin):
         if self.errorState:
             return
 
+        # Nmap uses raw packets.
+        try:
+            env = self.sf.toolEnvironment("Nmap")
+        except ValueError as e:
+            self.error(str(e))
+            self.errorState = True
+            return
+
         try:
             if eventName == "NETBLOCK_OWNER" and self.opts['netblockscan']:
                 net = IPNetwork(eventData)
@@ -140,7 +148,7 @@ class sfp_tool_nmap(SpiderFootPlugin):
             return
 
         try:
-            p = Popen([exe, "-O", "--osscan-limit", eventData], stdout=PIPE, stderr=PIPE)
+            p = Popen([exe, "-O", "--osscan-limit", eventData], stdout=PIPE, stderr=PIPE, env=env)
             stdout, stderr = p.communicate(input=None)
             if p.returncode == 0:
                 content = stdout.decode('utf-8', errors='replace')

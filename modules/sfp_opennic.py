@@ -11,8 +11,6 @@
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import dns.resolver
-
 from floodplain import SpiderFootEvent, SpiderFootPlugin
 
 
@@ -70,15 +68,14 @@ class sfp_opennic(SpiderFootPlugin):
         ]
 
     def queryOpenNIC(self, qaddr):
-        res = dns.resolver.Resolver()
         # https://servers.opennicproject.org/
-        res.nameservers = [
+        res = self.sf.dnsResolver([
             "192.3.165.37",
             "35.211.96.150",
             "51.89.88.77",
             "94.247.43.254",
             "138.197.140.189"
-        ]
+        ])
 
         try:
             return res.resolve(qaddr)

@@ -80,6 +80,13 @@ class sfp_tool_retirejs(SpiderFootPlugin):
         if self.errorState:
             return
 
+        try:
+            env = self.sf.toolEnvironment("Retire.js", 'http')
+        except ValueError as e:
+            self.error(str(e))
+            self.errorState = True
+            return
+
         if not self.opts['retirejs_path']:
             self.error("You enabled sfp_tool_retirejs but did not set a path to the tool!")
             self.errorState = True
@@ -122,11 +129,11 @@ class sfp_tool_retirejs(SpiderFootPlugin):
                 f.write(res["content"])
 
             p = Popen(
-                # Keep -j to avoid Deprecation warning. It could be removed in the future
-                [exe, "--outputformat", "json", "-j"],
+                [exe, "--outputformat", "json"],
                 cwd=tmpdirname,
                 stdout=PIPE,
                 stderr=PIPE,
+                env=env,
             )
             stdout, stderr = p.communicate(input=None, timeout=60)
             if p.returncode == 0 or p.returncode == 13:

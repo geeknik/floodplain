@@ -1,5 +1,6 @@
 # test_spiderfoot.py
 import pytest
+import socket
 import socks
 import ssl
 import unittest
@@ -580,6 +581,119 @@ class TestSpiderFoot(unittest.TestCase):
             validate_ip = sf.validateIP('one.one.one.one', '1.1.1.1')
         self.assertIsInstance(validate_ip, bool)
         self.assertTrue(validate_ip)
+
+    def _proxied(self, **options):
+        server = SocksServer.start(self)
+        server.refused = {443}  # this proxy does not speak TLS, so DNS falls back to TCP
+        server.records = {
+            ('host.example', 'A'): ['192.0.2.7'],
+            ('host.example', 'AAAA'): ['2001:db8::7'],
+            ('7.2.0.192.in-addr.arpa', 'PTR'): ['unverified.example.'],
+        }
+        sf = SpiderFoot(self.default_options | options)
+        sf.socksProxy = server.url
+        return sf, server
+
+    def test_lookups_should_use_the_proxy(self):
+        sf, server = self._proxied()
+        self.assertCountEqual(sf.resolveHost('host.example'), ['host.example', '192.0.2.7'])
+        self.assertEqual(sf.resolveHost6('host.example'), ['2001:db8::7'])
+        # The name does not resolve back, which must not hide it.
+        self.assertCountEqual(sf.resolveIP('192.0.2.7'), ['unverified.example', '192.0.2.7'])
+        self.assertEqual(sf.resolveHost('missing.example'), [])
+        self.assertEqual({lookup[1:] for lookup in server.lookups}, {
+            ('host.example', 'A'), ('host.example', 'AAAA'), ('7.2.0.192.in-addr.arpa', 'PTR'), ('missing.example', 'A')})
+        self.assertEqual(server.direct, [])
+
+    def test_lookups_by_libraries_should_use_the_proxy(self):
+        _, server = self._proxied()
+        self.assertEqual(socket.gethostbyname('host.example'), '192.0.2.7')
+        self.assertEqual(server.lookups[-1][1:], ('host.example', 'A'))
+        self.assertEqual(server.direct, [])
+
+    def test_lookups_should_use_the_configured_dns_server_through_the_proxy(self):
+        sf, server = self._proxied(_dnsserver='192.0.2.53')
+        self.assertIn('192.0.2.7', sf.resolveHost('host.example'))
+        self.assertEqual(server.destinations, ['192.0.2.53:53'])
+        self.assertEqual(server.direct, [])
+
+    def test_lookups_should_not_add_the_local_domain(self):
+        with patch('socket.gethostname', return_value='workstation.internal.example'):
+            sf, server = self._proxied()
+            self.assertEqual(sf.resolveHost('missing'), [])
+        self.assertEqual({name for _, name, _ in server.lookups}, {'missing'})
+
+    def test_lookups_should_fail_if_the_proxy_is_unusable(self):
+        server = SocksServer.start(self)
+        sf = SpiderFoot(self.default_options)
+        with patch('floodplain.proxydns.LIFETIME', 1):
+            sf.socksProxy = 'unknown://127.0.0.1:1'
+            self.assertEqual(sf.resolveHost('host.example'), [])
+            self.assertEqual(sf.resolveIP('192.0.2.7'), [])
+        self.assertEqual(server.direct, [])
+
+    def test_lookups_should_be_direct_again_without_a_proxy(self):
+        lookup = socket.gethostbyname_ex
+        sf = SpiderFoot(self.default_options)
+        sf.socksProxy = 'socks5h://127.0.0.1:1'
+        self.assertIsNot(socket.gethostbyname_ex, lookup)
+        sf.socksProxy = None
+        self.assertIs(socket.gethostbyname_ex, lookup)
+
+    def test_socksProxy_should_reject_a_host_name(self):
+        # Looking up its own name through the proxy would never end.
+        with self.assertRaises(ValueError):
+            SpiderFoot(self.default_options).socksProxy = 'socks5h://proxy.example:1080'
+
+    def test_dnsResolver_should_ask_the_given_servers_through_the_proxy(self):
+        sf, server = self._proxied()
+        answer = sf.dnsResolver(['192.0.2.99']).resolve('host.example')
+        self.assertEqual([str(record) for record in answer], ['192.0.2.7'])
+        self.assertEqual(server.lookups, [('192.0.2.99', 'host.example', 'A')])
+        self.assertEqual(server.direct, [])
+
+    def test_dnsResolver_should_reject_an_invalid_server(self):
+        sf, _ = self._proxied()
+        with self.assertRaises(ValueError):
+            sf.dnsResolver(['dns.example'])
+
+    def test_dnsResolver_without_a_proxy_should_ask_the_given_servers(self):
+        sf = SpiderFoot(self.default_options)
+        self.assertEqual(sf.dnsResolver(['192.0.2.99']).nameservers, ['192.0.2.99'])
+        sf.opts['_dnsserver'] = '192.0.2.53'
+        self.assertEqual(sf.dnsResolver().nameservers, ['192.0.2.53'])
+
+    def test_toolEnvironment_without_a_proxy_should_be_unchanged(self):
+        self.assertIsNone(SpiderFoot(self.default_options).toolEnvironment('Tool'))
+
+    def test_toolEnvironment_should_set_only_our_proxy(self):
+        sf = SpiderFoot(self.default_options)
+        cases = (
+            ('http://user:pass@127.0.0.1:8080', 'http', 'http://user:pass@127.0.0.1:8080'),
+            ('socks5h://127.0.0.1:9050', 'socks5', 'socks5h://127.0.0.1:9050'),
+            ('socks5://127.0.0.1:1080', 'socks5', 'socks5h://127.0.0.1:1080'),
+            ('socks4://127.0.0.1:1080', 'socks4', 'socks4a://127.0.0.1:1080'),
+        )
+        inherited = {'PATH': '/bin', 'NO_PROXY': '*', 'no_proxy': '*', 'ftp_proxy': 'http://other:1', 'HTTPS_PROXY': 'http://other:1'}
+        for proxy, kind, expected in cases:
+            with self.subTest(proxy=proxy), patch.dict('os.environ', inherited, clear=True):
+                sf.socksProxy = proxy
+                env = sf.toolEnvironment('Tool', kind)
+                self.assertEqual(env.pop('PATH'), '/bin')
+                self.assertEqual(env, dict.fromkeys(
+                    ('http_proxy', 'https_proxy', 'all_proxy', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY'), expected))
+
+    def test_toolEnvironment_should_refuse_a_proxy_the_tool_cannot_use(self):
+        sf = SpiderFoot(self.default_options)
+        for proxy, kinds in (
+            ('socks5h://u:S3CRET@127.0.0.1:1', ('http',)), ('http://u:S3CRET@127.0.0.1:1', ()),
+            ('unknown://127.0.0.1:1', ('http', 'socks4', 'socks5')), ('127.0.0.1:1', ('http',)),
+        ):
+            with self.subTest(proxy=proxy):
+                sf.socksProxy = proxy
+                with self.assertRaisesRegex(ValueError, 'Tool') as raised:
+                    sf.toolEnvironment('Tool', *kinds)
+                self.assertNotIn('S3CRET', str(raised.exception))
 
     def test_safe_sockets_should_use_the_proxy(self):
         server = SocksServer.start(self)

@@ -12,12 +12,11 @@
 import socket
 import time
 import queue
+import urllib.parse
 from time import sleep
 from copy import deepcopy
 from contextlib import suppress
 from collections import OrderedDict
-
-import dns.resolver
 
 from sflib import SpiderFoot
 from floodplain import SpiderFootDb, SpiderFootEvent, SpiderFootPlugin, SpiderFootTarget, SpiderFootHelpers, SpiderFootThreadPool, SpiderFootCorrelator, logger
@@ -137,13 +136,10 @@ class SpiderFootScanner():
         # If a proxy server was specified, set it up
         proxy_type = self.__config.get('_socks1type')
         if proxy_type:
-            # TODO: allow DNS lookup to be configurable when using a proxy
-            # - proxy DNS lookup: socks5h:// and socks4a://
-            # - local DNS lookup: socks5:// and socks4://
             if proxy_type == '4':
                 proxy_proto = 'socks4://'
             elif proxy_type == '5':
-                proxy_proto = 'socks5://'
+                proxy_proto = 'socks5h://'  # the proxy looks up names
             elif proxy_type == 'HTTP':
                 proxy_proto = 'http://'
             elif proxy_type == 'TOR':
@@ -170,27 +166,33 @@ class SpiderFootScanner():
                 elif proxy_type.upper() == 'TOR':
                     proxy_port = 9050
 
-            proxy_username = self.__config.get('_socks4user', '')
-            proxy_password = self.__config.get('_socks5pwd', '')
+            # The proxy's own name is the only one looked up without the proxy.
+            try:
+                addresses = socket.getaddrinfo(proxy_host.strip('[]'), proxy_port, 0, socket.SOCK_STREAM)
+            except OSError as e:
+                self.__sf.status(f"Scan [{self.__scanId}] failed: Could not look up proxy address {proxy_host}: {e}")
+                self.__setStatus("ERROR-FAILED", None, time.time() * 1000)
+                raise ValueError(f"Could not look up proxy address {proxy_host}") from None
+            # Prefer IPv4, which local proxies listen on more often.
+            proxy_ip = min(addresses, key=lambda info: info[0] != socket.AF_INET)[4][0]
+            if ':' in proxy_ip:
+                proxy_ip = f"[{proxy_ip}]"
+
+            # Encode what would end the credentials early. Values that were
+            # already encoded, to work around that, stay as they are.
+            proxy_username = urllib.parse.quote(str(self.__config.get('_socks4user') or ''), safe='%')
+            proxy_password = urllib.parse.quote(str(self.__config.get('_socks5pwd') or ''), safe='%')
 
             if proxy_username or proxy_password:
                 proxy_auth = f"{proxy_username}:{proxy_password}"
-                proxy = f"{proxy_proto}{proxy_auth}@{proxy_host}:{proxy_port}"
+                proxy = f"{proxy_proto}{proxy_auth}@{proxy_ip}:{proxy_port}"
             else:
-                proxy = f"{proxy_proto}{proxy_host}:{proxy_port}"
+                proxy = f"{proxy_proto}{proxy_ip}:{proxy_port}"
 
             self.__sf.debug(f"Using proxy: {proxy_proto}{proxy_host}:{proxy_port}")
             self.__sf.socksProxy = proxy
         else:
             self.__sf.socksProxy = None
-
-        # Override the default DNS server
-        if self.__config['_dnsserver']:
-            res = dns.resolver.Resolver()
-            res.nameservers = [self.__config['_dnsserver']]
-            dns.resolver.override_system_resolver(res)
-        else:
-            dns.resolver.restore_system_resolver()
 
         # Set the user agent
         self.__config['_useragent'] = self.__sf.optValueToData(self.__config['_useragent'])

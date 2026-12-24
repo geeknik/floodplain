@@ -75,19 +75,17 @@ class sfp_quad9(SpiderFootPlugin):
         ]
 
     def query(self, qry):
-        res = dns.resolver.Resolver()
-        res.nameservers = ["9.9.9.9"]
+        res = self.sf.dnsResolver(["9.9.9.9"])
 
         try:
             addrs = res.resolve(qry)
             self.debug(f"Addresses returned: {addrs}")
-        except Exception:
-            self.debug(f"Unable to resolve {qry}")
+        except dns.resolver.NXDOMAIN:
             return False
-
-        if addrs:
-            return True
-        return False
+        except Exception as e:
+            # The server did not say that the name is blocked.
+            self.debug(f"Unable to resolve {qry} ({e})")
+        return True
 
     def handleEvent(self, event):
         eventName = event.eventType

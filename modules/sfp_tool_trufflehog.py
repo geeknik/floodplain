@@ -184,6 +184,13 @@ class sfp_tool_trufflehog(SpiderFootPlugin):
         if self.errorState:
             return
 
+        try:
+            env = self.sf.toolEnvironment("TruffleHog", 'http', 'socks4', 'socks5')
+        except ValueError as e:
+            self.error(str(e))
+            self.errorState = True
+            return
+
         if not self.opts['trufflehog_path']:
             self.error("You enabled sfp_tool_trufflehog but did not set a path to the tool!")
             self.errorState = True
@@ -243,11 +250,14 @@ class sfp_tool_trufflehog(SpiderFootPlugin):
         # third-party services. --no-update: never self-update a pinned binary.
         # "--" marks end-of-options so the URL is always a positional argument.
         args = [exe, 'git', '--json', '--no-update', '--no-verification', '--', url]
+        if env:
+            # The user's Git settings can choose another proxy, or SSH, which uses none.
+            env |= {'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1'}
         p = None
         try:
             # stderr is intentionally discarded so diagnostics cannot fill a
             # second in-memory buffer or block the child while stdout is read.
-            p = Popen(args, stdout=PIPE, stderr=DEVNULL)
+            p = Popen(args, stdout=PIPE, stderr=DEVNULL, env=env)
             self._stream_process_output(p, url, event)
         except Exception as e:
             if p is not None:

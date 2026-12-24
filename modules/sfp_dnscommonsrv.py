@@ -11,8 +11,6 @@
 # Licence:     MIT
 # -----------------------------------------------------------------------------
 
-import dns.resolver
-
 from floodplain import SpiderFootEvent, SpiderFootPlugin
 
 
@@ -106,9 +104,7 @@ class sfp_dnscommonsrv(SpiderFootPlugin):
 
         self.events[eventDataHash] = True
 
-        res = dns.resolver.Resolver()
-        if self.opts.get('_dnsserver', "") != "":
-            res.nameservers = [self.opts['_dnsserver']]
+        res = self.sf.dnsResolver()
 
         self.debug("Iterating through possible SRV records.")
 
@@ -124,7 +120,7 @@ class sfp_dnscommonsrv(SpiderFootPlugin):
                 continue
 
             try:
-                answers = res.query(name, 'SRV', timeout=10)
+                answers = res.resolve(name, 'SRV', lifetime=10)
             except Exception:
                 answers = []
 

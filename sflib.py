@@ -30,6 +30,7 @@ from copy import deepcopy
 from datetime import datetime
 
 import cryptography
+import dns.query
 import dns.resolver
 import netaddr
 import OpenSSL
@@ -37,7 +38,7 @@ import requests
 import socks
 import urllib3
 from publicsuffixlist import PublicSuffixList
-from floodplain import SpiderFootHelpers, cve
+from floodplain import SpiderFootHelpers, cve, proxydns
 
 # For hiding the SSL warnings coming from the requests lib
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)  # noqa: DUO131
@@ -78,9 +79,7 @@ class SpiderFoot:
         ssl._create_default_https_context = ssl._create_unverified_context  # noqa: DUO122
 
         if self.opts.get('_dnsserver', "") != "":
-            res = dns.resolver.Resolver()
-            res.nameservers = [self.opts['_dnsserver']]
-            dns.resolver.override_system_resolver(res)
+            dns.resolver.override_system_resolver(self.dnsResolver())
 
     @property
     def dbh(self):
@@ -131,16 +130,95 @@ class SpiderFoot:
 
     @socksProxy.setter
     def socksProxy(self, socksProxy: str) -> str:
-        """SOCKS proxy
+        """Set the proxy, and send this process's DNS lookups through it.
 
-        Bit of a hack to support SOCKS because of the loading order of
-        modules. sfscan will call this to update the socket reference
-        to the SOCKS one.
+        The lookups include those made by libraries, which use the functions
+        of the socket module that this replaces.
 
         Args:
-            socksProxy (str): SOCKS proxy
+            socksProxy (str): proxy URL, whose host must be an IP address
+
+        Raises:
+            ValueError: the proxy's host is a name, so looking it up would need the proxy
         """
+        host = urllib.parse.urlsplit(socksProxy or '').hostname
+        if host and self._parseIp(host) is None:
+            raise ValueError("The proxy's host must be an IP address")
+
         self._socksProxy = socksProxy
+        if socksProxy or self.opts.get('_dnsserver'):
+            self._resolver = self.dnsResolver()
+            dns.resolver.override_system_resolver(self._resolver)
+        else:
+            dns.resolver.restore_system_resolver()
+
+    def dnsResolver(self, nameservers: list = None) -> 'dns.resolver.Resolver':
+        """Create a DNS resolver, which uses the proxy if one is configured.
+
+        Args:
+            nameservers (list): IP addresses of the DNS servers to ask, instead
+                of the configured or default ones
+
+        Returns:
+            dns.resolver.Resolver: resolver
+        """
+        if not nameservers and self.opts.get('_dnsserver'):
+            nameservers = [self.opts['_dnsserver']]
+        if self.socksProxy:
+            return proxydns.resolver(self, nameservers)
+        res = dns.resolver.Resolver()
+        if nameservers:
+            res.nameservers = nameservers
+        return res
+
+    def dnsTransfer(self, address: str, zone: str, timeout: int):
+        """Request a DNS zone transfer, through the proxy if one is configured.
+
+        Args:
+            address (str): IP address of the DNS server
+            zone (str): zone name
+            timeout (int): seconds allowed for the whole transfer
+
+        Returns:
+            generator: messages of the transfer
+        """
+        if self.socksProxy:
+            return proxydns.transfer(self, address, zone, timeout)
+        return dns.query.xfr(address, zone, timeout=timeout, lifetime=timeout)
+
+    def toolEnvironment(self, name: str, *supported: str, login: bool = True) -> dict:
+        """Create the environment for an external tool, so that it uses the proxy.
+
+        Many tools accept a proxy but still look up names or connect directly.
+        List only proxy types with which the tool was seen to do neither.
+
+        Args:
+            name (str): tool name
+            *supported (str): proxy types the tool can use: http, socks4, socks5
+            login (bool): the tool can log in to a proxy
+
+        Returns:
+            dict: environment, or None (the current one) if no proxy is configured
+
+        Raises:
+            ValueError: the tool cannot use the configured proxy and must not run
+        """
+        if not self.socksProxy:
+            return None
+
+        scheme, _, address = self.socksProxy.partition('://')
+        kind = 'socks5' if scheme == 'socks5h' else scheme
+        if not address or kind not in supported:
+            raise ValueError(f"{name} would not send all of its traffic through the configured proxy, so it was not run")
+        if '@' in address and not login:
+            raise ValueError(f"{name} cannot log in to the configured proxy, so it was not run")
+
+        # These variants also leave looking up names to the proxy.
+        scheme = {'socks4': 'socks4a', 'socks5': 'socks5h'}.get(kind, kind)
+        env = {key: value for key, value in os.environ.items() if not key.lower().endswith('_proxy')}
+        for key in ('http_proxy', 'https_proxy', 'all_proxy'):
+            env[key] = env[key.upper()] = f"{scheme}://{address}"
+        return env
 
     def optValueToData(self, val: str) -> str:
         """Supplied an option value, return the data based on what the
@@ -896,7 +974,12 @@ class SpiderFoot:
         self.debug(f"Performing reverse resolve of {ipaddr}")
 
         try:
-            addrs = self.normalizeDNS(socket.gethostbyaddr(ipaddr))
+            if self.socksProxy:
+                # dnspython's gethostbyaddr() drops names that do not resolve back.
+                names = [record.target.to_text() for record in self._resolver.resolve_address(ipaddr)]
+                addrs = self.normalizeDNS([names, ipaddr])
+            else:
+                addrs = self.normalizeDNS(socket.gethostbyaddr(ipaddr))
         except Exception as e:
             self.debug(f"Unable to reverse resolve IP address: {ipaddr} ({e})")
             return list()
