@@ -13,7 +13,6 @@
 import os
 import sys
 import json
-import shutil
 import tempfile
 from subprocess import Popen, PIPE, TimeoutExpired
 
@@ -110,8 +109,6 @@ class sfp_tool_retirejs(SpiderFootPlugin):
             return
         self.results[eventData] = True
 
-        # Store the javascript file being analyzed somewhere temporary
-        tmpdirname = tempfile.mkdtemp()
         res = self.sf.fetchUrl(
             eventData,
             timeout=self.opts["_fetchtimeout"],
@@ -123,33 +120,33 @@ class sfp_tool_retirejs(SpiderFootPlugin):
             self.error(f"Unable to fetch {eventData}")
             return
 
+        # Store the javascript file being analyzed somewhere temporary
         p = None
-        try:
-            with open(f"{tmpdirname}/lib.js", "wb") as f:
-                f.write(res["content"])
+        with tempfile.TemporaryDirectory() as tmpdirname:
+            try:
+                with open(f"{tmpdirname}/lib.js", "wb") as f:
+                    f.write(res["content"])
 
-            p = Popen(
-                [exe, "--outputformat", "json"],
-                cwd=tmpdirname,
-                stdout=PIPE,
-                stderr=PIPE,
-                env=env,
-            )
-            stdout, stderr = p.communicate(input=None, timeout=60)
-            if p.returncode == 0 or p.returncode == 13:
-                content = stdout.decode(sys.stdin.encoding)
-            else:
-                self.error("Unable to read Retire.js content.")
-                self.debug(f"Error running Retire.js: {stderr} - {stdout}")
-                shutil.rmtree(tmpdirname)
+                p = Popen(
+                    [exe, "--outputformat", "json"],
+                    cwd=tmpdirname,
+                    stdout=PIPE,
+                    stderr=PIPE,
+                    env=env,
+                )
+                stdout, stderr = p.communicate(input=None, timeout=60)
+                if p.returncode == 0 or p.returncode == 13:
+                    content = stdout.decode(sys.stdin.encoding)
+                else:
+                    self.error("Unable to read Retire.js content.")
+                    self.debug(f"Error running Retire.js: {stderr} - {stdout}")
+                    return
+            except TimeoutExpired:
+                if p:
+                    p.kill()
+                    stdout, stderr = p.communicate()
+                    self.debug("Timed out waiting for Retire.js to finish")
                 return
-        except TimeoutExpired:
-            if p:
-                p.kill()
-                stdout, stderr = p.communicate()
-                self.debug("Timed out waiting for Retire.js to finish")
-            shutil.rmtree(tmpdirname)
-            return
 
         try:
             data = json.loads(content)
@@ -171,10 +168,8 @@ class sfp_tool_retirejs(SpiderFootPlugin):
                                     etype, cvetext, self.__name__, event
                                 )
                                 self.notifyListeners(evt)
-            shutil.rmtree(tmpdirname)
         except Exception as e:
             self.error(f"Couldn't parse the JSON output of Retire.js: {e}")
-            shutil.rmtree(tmpdirname)
             return
 
 # End of sfp_tool_retirejs class

@@ -10,7 +10,9 @@ from sfcli import cliHistoryFile
 class TestCliHistoryFile(unittest.TestCase):
 
     def setUp(self):
-        self.home = tempfile.mkdtemp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = folder.name
 
     def test_new_install(self):
         self.assertEqual(cliHistoryFile(self.home), os.path.join(self.home, ".floodplain_history"))

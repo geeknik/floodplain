@@ -59,7 +59,9 @@ class TestEnvPath(unittest.TestCase):
 class TestHomeDataPath(unittest.TestCase):
 
     def setUp(self):
-        self.home = tempfile.mkdtemp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = folder.name
 
     def test_fresh_home_uses_floodplain(self):
         self.assertEqual(SpiderFootHelpers.homeDataPath(self.home), (os.path.join(self.home, ".floodplain"), False))
@@ -81,7 +83,9 @@ class TestHomeDataPath(unittest.TestCase):
 class TestDirectories(unittest.TestCase):
 
     def setUp(self):
-        self.root = tempfile.mkdtemp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = folder.name
         self.data = os.path.join(self.root, "data")
 
     def test_dataPath_creates_owner_only_directory(self):
@@ -123,7 +127,9 @@ class TestDirectories(unittest.TestCase):
 class TestDataFile(unittest.TestCase):
 
     def setUp(self):
-        self.data = tempfile.mkdtemp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.data = folder.name
         self.env = patch.dict(os.environ, clean_env(FLOODPLAIN_DATA=self.data), clear=True)
         self.env.start()
         self.addCleanup(self.env.stop)

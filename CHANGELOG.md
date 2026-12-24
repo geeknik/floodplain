@@ -10,6 +10,8 @@ breaking changes.
 - `sfp_tool_onesixtyone` left a file in the system's temporary directory every
   time it was loaded. You can delete the old ones, whose names end in
   `communities`.
+- `sfp_tool_retirejs` left a folder in the system's temporary directory when it
+  could not download a script or start retire.js.
 
 ## 0.3.0 (2026-12-24)
 

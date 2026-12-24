@@ -1477,7 +1477,9 @@ class TestSpiderFootDbEventTypeSync(unittest.TestCase):
     def test_existing_database_gets_new_event_types(self):
         import sqlite3
         import tempfile
-        path = os.path.join(tempfile.mkdtemp(), "old.db")
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = os.path.join(folder.name, "old.db")
         SpiderFootDb({'__database': path}, init=True)
         conn = sqlite3.connect(path)
         conn.execute("DELETE FROM tbl_event_types WHERE event = 'MALICIOUS_ETHEREUM_ADDRESS'")
