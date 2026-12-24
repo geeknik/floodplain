@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from floodplain.cve import CvssScore, pickScore
+from floodplain.cve import CvssScore, parseResponse, pickScore
 from sflib import SpiderFoot
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'cve')
@@ -103,7 +103,8 @@ class TestCveInfo(unittest.TestCase):
     def test_text_has_link_score_and_description(self):
         _, text = self.connect(FakeServices()).cveInfo(LOG4SHELL)
         self.assertTrue(text.startswith(
-            f'{LOG4SHELL}\n<SFURL>https://nvd.nist.gov/vuln/detail/{LOG4SHELL}</SFURL>\nScore: 10.0\nDescription: Apache Log4j2'))
+            f'{LOG4SHELL}\n<SFURL>https://nvd.nist.gov/vuln/detail/{LOG4SHELL}</SFURL>\nScore: 10.0\n'))
+        self.assertIn('\nDescription: Apache Log4j2', text)
 
     def test_prefetched_cves_stay_within_the_rate_limits(self):
         services = FakeServices()
@@ -168,6 +169,31 @@ class TestCveInfo(unittest.TestCase):
             os.utime(path, (two_days_ago, two_days_ago))
         self.connect(services).cveInfo(LOG4SHELL)
         self.assertEqual(len(services.calls), 2)
+
+    def test_known_exploited_cve_is_flagged_by_either_source(self):
+        for circl in (True, False):
+            with self.subTest(circl=circl):
+                for name in os.listdir(os.environ['FLOODPLAIN_CACHE']):
+                    os.remove(os.path.join(os.environ['FLOODPLAIN_CACHE'], name))
+                services = FakeServices(circl=circl)
+                _, text = self.connect(services).cveInfo(LOG4SHELL)
+                self.assertIn('\nScore: 10.0\nKnown exploited: listed in CISA KEV since 2021-12-10\nDescription: ', text)
+                self.assertEqual(self.connect(services).cveInfo(LOG4SHELL)[1], text)
+
+    def test_other_cve_is_not_flagged_as_exploited(self):
+        self.assertNotIn('Known exploited', self.connect(FakeServices()).cveInfo('CVE-2018-15473')[1])
+
+    def test_malformed_kev_date_is_ignored(self):
+        for bad in ('', '2021-12-10\nDescription: fake', 20211210, None, ['2021-12-10'], '2021-12-1'):
+            with self.subTest(bad=bad):
+                body = json.dumps({'vulnerabilities': [{'cve': {'id': LOG4SHELL, 'cisaExploitAdd': bad}}]})
+                self.assertIsNone(parseResponse(body)[LOG4SHELL].exploitedSince)
+
+    def test_record_cached_before_kev_support_is_fetched_again(self):
+        services = FakeServices()
+        sf = self.connect(services)
+        sf.cachePut(f'cverecord-{LOG4SHELL}', '[[[3.1, 10.0, true]], "old"]')
+        self.assertIn('Known exploited', sf.cveInfo(LOG4SHELL)[1])
 
     def test_rejected_cve_is_unrated_but_described(self):
         etype, text = self.connect(FakeServices()).cveInfo('CVE-2023-4128')

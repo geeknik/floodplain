@@ -19,7 +19,7 @@
 
 Floodplain is a healthy SpiderFoot 4.0 fork. The bones are good; the surface is stale.
 
-- **205 usable modules** (`modules/sfp_*.py`; 232 inherited, 28 dead removed (incl. `sfp_tool_wappalyzer`, `sfp_googlesearch`) and 3 added in 2026-11 (InternetDB, Hudson Rock, Brave Search; BitcoinAbuse replaced by Chainabuse) — see `docs/module-health-2026-11.md`), CherryPy web UI (`sfwebui.py`), CLI (`sfcli.py`), SQLite backend (`spiderfoot/db.py`), YAML correlation engine (`spiderfoot/correlation.py`, 37 rules).
+- **205 usable modules** (`modules/sfp_*.py`; 232 inherited, 28 dead removed (incl. `sfp_tool_wappalyzer`, `sfp_googlesearch`) and 3 added in 2026-11 (InternetDB, Hudson Rock, Brave Search; BitcoinAbuse replaced by Chainabuse) — see `docs/module-health-2026-11.md`), CherryPy web UI (`sfwebui.py`), CLI (`sfcli.py`), SQLite backend (`spiderfoot/db.py`), YAML correlation engine (`spiderfoot/correlation.py`, 38 rules).
 - **All unit tests pass** on Python 3.12–3.15; lint, bandit and the integration suite are clean (2026-12-23).
 - **No dangerous code patterns** in core: no `eval`, no `exec`, no `pickle`, no `shell=True`. External-tool modules (`sfp_tool_*`) use list-form `Popen` (safe invocation style).
 - **Rebrand (2026-11-07):** user-visible branding, data directory (`~/.floodplain`, `FLOODPLAIN_*`) and core package (`floodplain/`, with a deprecated `spiderfoot` import shim) are done — see `REBRAND.md`. Class names (`SpiderFoot*`), the `sfp_` prefix and `sf*.py` entrypoints are intentionally kept.

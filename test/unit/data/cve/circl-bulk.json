@@ -54,7 +54,10 @@
      "ssvcV203": [
       {}
      ]
-    }
+    },
+    "cisaExploitAdd": "2021-12-10",
+    "cisaActionDue": "2021-12-24",
+    "cisaVulnerabilityName": "Apache Log4j2 Remote Code Execution Vulnerability"
    }
   },
   {
@@ -187,7 +190,10 @@
      "ssvcV203": [
       {}
      ]
-    }
+    },
+    "cisaExploitAdd": "2026-12-23",
+    "cisaActionDue": "2026-12-26",
+    "cisaVulnerabilityName": "Quantum CatDV Server Improper Neutralization of Special Elements used in an SQL Command Vulnerability"
    }
   },
   {

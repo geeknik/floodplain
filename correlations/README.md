@@ -95,8 +95,8 @@ dns_zone_transfer_possible.yaml      name_only_from_pasteleak_site.yaml         
 egress_ip_from_wikipedia.yaml        open_port_version.yaml                       template.yaml
 email_in_multiple_breaches.yaml      outlier_cloud.yaml                           vulnerability_critical.yaml
 email_in_whois.yaml                  outlier_country.yaml                         vulnerability_high.yaml
-email_only_from_pasteleak_site.yaml  outlier_email.yaml                           vulnerability_mediumlow.yaml
-host_only_from_bruteforce.yaml       outlier_hostname.yaml
+email_only_from_pasteleak_site.yaml  outlier_email.yaml                           vulnerability_known_exploited.yaml
+host_only_from_bruteforce.yaml       outlier_hostname.yaml                        vulnerability_mediumlow.yaml
 ```
 ### Rule components
 

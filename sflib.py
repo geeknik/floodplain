@@ -1569,12 +1569,14 @@ class SpiderFoot:
 
         if not record:
             self.error(f"No CVE record available for {cveId}; reporting it without a severity")
-            record = cve.CveRecord([], None)
+            record = cve.CveRecord([], None, None)
 
         # VULNERABILITY_GENERAL is the generic type for a CVE without a rating.
         score = cve.pickScore(record.scores)
         eventType = "VULNERABILITY_GENERAL" if score is None else f"VULNERABILITY_CVE_{cve.severity(score)}"
+        # correlations/vulnerability_known_exploited.yaml matches this layout.
+        exploited = f"Known exploited: listed in CISA KEV since {record.exploitedSince}\n" if record.exploitedSince else ""
         return (eventType, f"{cveId}\n<SFURL>https://nvd.nist.gov/vuln/detail/{cveId}</SFURL>\n"
-                f"Score: {'Unknown' if score is None else score}\nDescription: {record.description or 'Unknown'}")
+                f"Score: {'Unknown' if score is None else score}\n{exploited}Description: {record.description or 'Unknown'}")
 
 # end of SpiderFoot class

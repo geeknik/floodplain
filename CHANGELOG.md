@@ -3,6 +3,14 @@
 Versions follow SemVer. Before `1.0.0`, a minor version bump may contain
 breaking changes.
 
+## Unreleased
+
+### Added
+
+- CVE findings show whether the CVE is in CISA's Known Exploited Vulnerabilities
+  (KEV) catalog, and since when. A new correlation rule,
+  `vulnerability_known_exploited`, reports each affected host.
+
 ## 0.1.0 (2026-12-23)
 
 Upgrade from 0.0.1 promptly: it contains the security problems listed below.

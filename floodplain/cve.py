@@ -9,6 +9,7 @@ import re
 import typing
 
 _CVE_ID = re.compile(r"CVE-[0-9]{4}-[0-9]{4,19}")
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _MAX_DESCRIPTION_LENGTH = 4096
 
 _METRICS = {"cvssMetricV40": 4.0, "cvssMetricV31": 3.1, "cvssMetricV30": 3.0, "cvssMetricV2": 2.0}
@@ -27,6 +28,7 @@ class CveRecord(typing.NamedTuple):
 
     scores: typing.List[CvssScore]
     description: typing.Optional[str]
+    exploitedSince: typing.Optional[str]  # date CISA listed it as known exploited (KEV)
 
 
 def isCveId(value: str) -> bool:
@@ -106,7 +108,10 @@ def _record(cve: dict) -> CveRecord:
     for name, version in _METRICS.items():
         for metric in _dicts(metrics.get(name)):
             scores += _score(version, metric.get("cvssData"), metric.get("type") == "Primary")
-    return CveRecord(scores, _english(cve.get("descriptions")))
+    listed = cve.get("cisaExploitAdd")
+    if not isinstance(listed, str) or not _DATE.fullmatch(listed):
+        listed = None
+    return CveRecord(scores, _english(cve.get("descriptions")), listed)
 
 
 def parseResponse(content: str) -> typing.Optional[typing.Dict[str, CveRecord]]:
@@ -151,10 +156,10 @@ def fromCache(text: str) -> typing.Optional[CveRecord]:
         text (str): cached text
 
     Returns:
-        CveRecord: the record, or None if the text is damaged
+        CveRecord: the record, or None if the text is damaged or from an older version
     """
     try:
-        scores, description = json.loads(text)
-        return CveRecord([CvssScore(*score) for score in scores], description)
+        scores, description, exploitedSince = json.loads(text)
+        return CveRecord([CvssScore(*score) for score in scores], description, exploitedSince)
     except (TypeError, ValueError):
         return None
