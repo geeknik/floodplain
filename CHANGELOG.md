@@ -3,6 +3,29 @@
 Versions follow SemVer. Before `1.0.0`, a minor version bump may contain
 breaking changes.
 
+## 0.2.1 (2026-12-23)
+
+Upgrade if you scan through a proxy.
+
+### Security
+
+- These connected directly even with a proxy configured, revealing your address.
+  They now use the proxy, and fail rather than connect directly:
+  - TCP port scans (`sfp_portscan_tcp`) and certificate checks (`sfp_sslcert`),
+    which connect to the target itself.
+  - WHOIS and IP range lookups (`sfp_whois`), which also revealed the IP range
+    to your DNS server.
+- The proxy password is no longer written to scan logs. If you used a proxy with
+  a password, change it, or delete the logs and scans from earlier versions.
+
+DNS lookups still use your DNS server, not the proxy, and external tools such as
+nmap make their own connections.
+
+### Changed
+
+- `sfp_portscan_tcp` does not scan through a proxy that accepts every connection
+  without trying it, because every port would look open.
+
 ## 0.2.0 (2026-12-23)
 
 ### Added
