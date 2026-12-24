@@ -3,13 +3,21 @@
 Versions follow SemVer. Before `1.0.0`, a minor version bump may contain
 breaking changes.
 
-## Unreleased
+## 0.2.0 (2026-12-23)
 
 ### Added
 
 - CVE findings show whether the CVE is in CISA's Known Exploited Vulnerabilities
   (KEV) catalog, and since when. A new correlation rule,
   `vulnerability_known_exploited`, reports each affected host.
+- `sfp_whois` looks up domains with RDAP, the successor of WHOIS, and falls back
+  to WHOIS where a registry has no RDAP service. Domains such as `.dev`,
+  `.uk` and `.io`, where WHOIS lookups had stopped working, have results again.
+
+### Fixed
+
+- `sfp_countryname` recognizes country codes in WHOIS data, such as
+  `Registrant Country: US`. It read only the first letter of the code.
 
 ## 0.1.0 (2026-12-23)
 

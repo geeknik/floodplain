@@ -1,0 +1,448 @@
+{
+ "rdapConformance": [
+  "redacted",
+  "rdap_level_0"
+ ],
+ "objectClassName": "domain",
+ "links": [
+  {
+   "value": "https://rdap.nominet.uk/uk/domain/bbc.co.uk",
+   "rel": "self",
+   "href": "https://rdap.nominet.uk/uk/domain/bbc.co.uk",
+   "type": "application/rdap+json"
+  }
+ ],
+ "events": [
+  {
+   "eventAction": "registration",
+   "eventDate": "1994-12-13T03:49:48Z"
+  },
+  {
+   "eventAction": "last changed",
+   "eventDate": "2025-10-29T03:51:11.009091Z"
+  },
+  {
+   "eventAction": "expiration",
+   "eventDate": "2034-12-13T03:49:48Z"
+  },
+  {
+   "eventAction": "last update of RDAP database",
+   "eventDate": "2026-12-24T04:18:55.617Z"
+  }
+ ],
+ "status": [
+  "server update prohibited",
+  "server delete prohibited",
+  "server transfer prohibited"
+ ],
+ "handle": "D_7090031-UK",
+ "ldhName": "bbc.co.uk",
+ "unicodeName": "bbc.co.uk",
+ "secureDNS": {
+  "delegationSigned": false,
+  "maxSigLife": 3024000
+ },
+ "entities": [
+  {
+   "objectClassName": "entity",
+   "links": [
+    {
+     "value": "https://rdap.nominet.uk/uk/entity/BBC",
+     "rel": "self",
+     "href": "https://rdap.nominet.uk/uk/entity/BBC",
+     "type": "application/rdap+json"
+    }
+   ],
+   "handle": "BBC",
+   "vcardArray": [
+    "vcard",
+    [
+     [
+      "version",
+      {},
+      "text",
+      "4.0"
+     ],
+     [
+      "fn",
+      {},
+      "text",
+      "British Broadcasting Corporation"
+     ],
+     [
+      "url",
+      {},
+      "uri",
+      "https://www.bbc.co.uk/"
+     ]
+    ]
+   ],
+   "roles": [
+    "registrar"
+   ],
+   "publicIds": [
+    {
+     "type": "Registry Identifier",
+     "identifier": "BBC"
+    }
+   ],
+   "entities": [
+    {
+     "objectClassName": "entity",
+     "vcardArray": [
+      "vcard",
+      [
+       [
+        "version",
+        {},
+        "text",
+        "4.0"
+       ],
+       [
+        "fn",
+        {},
+        "text",
+        "Abuse contact"
+       ],
+       [
+        "email",
+        {},
+        "text",
+        "nominet.admins@bbc.co.uk"
+       ]
+      ]
+     ],
+     "roles": [
+      "abuse"
+     ]
+    }
+   ]
+  },
+  {
+   "objectClassName": "entity",
+   "remarks": [
+    {
+     "title": "REDACTED FOR PRIVACY",
+     "type": "object redacted due to authorization",
+     "description": [
+      "Some of the data in this object has been removed"
+     ]
+    },
+    {
+     "title": "EMAIL REDACTED FOR PRIVACY",
+     "type": "object redacted due to authorization",
+     "description": [
+      "This data is not generally available, if you have legitimate reason to request access please review Nominets data release process."
+     ]
+    },
+    {
+     "title": "Data Quality",
+     "description": [
+      "Name validated.",
+      "Address validated.",
+      "Nominet responsible for validation."
+     ]
+    }
+   ],
+   "events": [
+    {
+     "eventAction": "registration",
+     "eventDate": "2007-07-02T14:56:18Z"
+    },
+    {
+     "eventAction": "last changed",
+     "eventDate": "2015-11-12T13:03:16Z"
+    }
+   ],
+   "status": [
+    "validated"
+   ],
+   "vcardArray": [
+    "vcard",
+    [
+     [
+      "version",
+      {},
+      "text",
+      "4.0"
+     ],
+     [
+      "fn",
+      {},
+      "text",
+      ""
+     ],
+     [
+      "email",
+      {},
+      "text",
+      "redacted@nominet.uk"
+     ]
+    ]
+   ],
+   "roles": [
+    "registrant"
+   ]
+  }
+ ],
+ "publicIds": [
+  {
+   "type": "Registry Identifier",
+   "identifier": "D_7090031-UK"
+  }
+ ],
+ "nameservers": [
+  {
+   "objectClassName": "nameserver",
+   "links": [
+    {
+     "value": "https://rdap.nominet.uk/uk/nameserver/ddns0.bbc.co.uk.",
+     "rel": "self",
+     "href": "https://rdap.nominet.uk/uk/nameserver/ddns0.bbc.co.uk.",
+     "type": "application/rdap+json"
+    }
+   ],
+   "events": [
+    {
+     "eventAction": "registration",
+     "eventActor": "BBC",
+     "eventDate": "2020-12-09T13:12:35Z"
+    },
+    {
+     "eventAction": "last changed",
+     "eventActor": "BBC",
+     "eventDate": "2020-12-10T17:43:59Z"
+    }
+   ],
+   "status": [
+    "active",
+    "associated"
+   ],
+   "handle": "H_1379781-UK",
+   "ldhName": "ddns0.bbc.co.uk.",
+   "unicodeName": "ddns0.bbc.co.uk.",
+   "ipAddresses": {
+    "v4": [
+     "148.163.199.1"
+    ],
+    "v6": [
+     "2607:f740:e04e::1"
+    ]
+   }
+  },
+  {
+   "objectClassName": "nameserver",
+   "links": [
+    {
+     "value": "https://rdap.nominet.uk/uk/nameserver/ddns0.bbc.com.",
+     "rel": "self",
+     "href": "https://rdap.nominet.uk/uk/nameserver/ddns0.bbc.com.",
+     "type": "application/rdap+json"
+    }
+   ],
+   "events": [
+    {
+     "eventAction": "registration",
+     "eventActor": "BBC",
+     "eventDate": "2020-12-09T13:12:35Z"
+    }
+   ],
+   "status": [
+    "active",
+    "associated"
+   ],
+   "handle": "H_1379783-UK",
+   "ldhName": "ddns0.bbc.com.",
+   "unicodeName": "ddns0.bbc.com."
+  },
+  {
+   "objectClassName": "nameserver",
+   "links": [
+    {
+     "value": "https://rdap.nominet.uk/uk/nameserver/ddns1.bbc.co.uk.",
+     "rel": "self",
+     "href": "https://rdap.nominet.uk/uk/nameserver/ddns1.bbc.co.uk.",
+     "type": "application/rdap+json"
+    }
+   ],
+   "events": [
+    {
+     "eventAction": "registration",
+     "eventActor": "BBC",
+     "eventDate": "2020-12-09T13:12:35Z"
+    },
+    {
+     "eventAction": "last changed",
+     "eventActor": "BBC",
+     "eventDate": "2020-12-10T17:44:35Z"
+    }
+   ],
+   "status": [
+    "active",
+    "associated"
+   ],
+   "handle": "H_1379782-UK",
+   "ldhName": "ddns1.bbc.co.uk.",
+   "unicodeName": "ddns1.bbc.co.uk.",
+   "ipAddresses": {
+    "v4": [
+     "148.163.199.65"
+    ],
+    "v6": [
+     "2607:f740:e04e:4::1"
+    ]
+   }
+  },
+  {
+   "objectClassName": "nameserver",
+   "links": [
+    {
+     "value": "https://rdap.nominet.uk/uk/nameserver/ddns1.bbc.com.",
+     "rel": "self",
+     "href": "https://rdap.nominet.uk/uk/nameserver/ddns1.bbc.com.",
+     "type": "application/rdap+json"
+    }
+   ],
+   "events": [
+    {
+     "eventAction": "registration",
+     "eventActor": "BBC",
+     "eventDate": "2020-12-09T13:12:35Z"
+    }
+   ],
+   "status": [
+    "active",
+    "associated"
+   ],
+   "handle": "H_1379784-UK",
+   "ldhName": "ddns1.bbc.com.",
+   "unicodeName": "ddns1.bbc.com."
+  },
+  {
+   "objectClassName": "nameserver",
+   "links": [
+    {
+     "value": "https://rdap.nominet.uk/uk/nameserver/dns0.bbc.co.uk.",
+     "rel": "self",
+     "href": "https://rdap.nominet.uk/uk/nameserver/dns0.bbc.co.uk.",
+     "type": "application/rdap+json"
+    }
+   ],
+   "events": [
+    {
+     "eventAction": "registration",
+     "eventActor": "BBC",
+     "eventDate": "2020-12-09T13:12:35Z"
+    },
+    {
+     "eventAction": "last changed",
+     "eventActor": "BBC",
+     "eventDate": "2020-12-10T17:47:12Z"
+    }
+   ],
+   "status": [
+    "active",
+    "associated"
+   ],
+   "handle": "H_1379779-UK",
+   "ldhName": "dns0.bbc.co.uk.",
+   "unicodeName": "dns0.bbc.co.uk.",
+   "ipAddresses": {
+    "v4": [
+     "198.51.44.9"
+    ],
+    "v6": [
+     "2620:4d:4000:6259:7:9:0:1"
+    ]
+   }
+  },
+  {
+   "objectClassName": "nameserver",
+   "links": [
+    {
+     "value": "https://rdap.nominet.uk/uk/nameserver/dns0.bbc.com.",
+     "rel": "self",
+     "href": "https://rdap.nominet.uk/uk/nameserver/dns0.bbc.com.",
+     "type": "application/rdap+json"
+    }
+   ],
+   "events": [
+    {
+     "eventAction": "registration",
+     "eventActor": "NOMIQ",
+     "eventDate": "2020-12-07T14:58:08Z"
+    }
+   ],
+   "status": [
+    "active",
+    "associated"
+   ],
+   "handle": "H_1513968-UK",
+   "ldhName": "dns0.bbc.com.",
+   "unicodeName": "dns0.bbc.com."
+  },
+  {
+   "objectClassName": "nameserver",
+   "links": [
+    {
+     "value": "https://rdap.nominet.uk/uk/nameserver/dns1.bbc.co.uk.",
+     "rel": "self",
+     "href": "https://rdap.nominet.uk/uk/nameserver/dns1.bbc.co.uk.",
+     "type": "application/rdap+json"
+    }
+   ],
+   "events": [
+    {
+     "eventAction": "registration",
+     "eventActor": "BBC",
+     "eventDate": "2020-12-09T13:12:35Z"
+    },
+    {
+     "eventAction": "last changed",
+     "eventActor": "BBC",
+     "eventDate": "2020-12-10T17:47:40Z"
+    }
+   ],
+   "status": [
+    "active",
+    "associated"
+   ],
+   "handle": "H_1379780-UK",
+   "ldhName": "dns1.bbc.co.uk.",
+   "unicodeName": "dns1.bbc.co.uk.",
+   "ipAddresses": {
+    "v4": [
+     "198.51.45.9"
+    ],
+    "v6": [
+     "2a00:edc0:6259:7:9::2"
+    ]
+   }
+  },
+  {
+   "objectClassName": "nameserver",
+   "links": [
+    {
+     "value": "https://rdap.nominet.uk/uk/nameserver/dns1.bbc.com.",
+     "rel": "self",
+     "href": "https://rdap.nominet.uk/uk/nameserver/dns1.bbc.com.",
+     "type": "application/rdap+json"
+    }
+   ],
+   "events": [
+    {
+     "eventAction": "registration",
+     "eventActor": "NOMIQ",
+     "eventDate": "2020-12-07T14:58:08Z"
+    }
+   ],
+   "status": [
+    "active",
+    "associated"
+   ],
+   "handle": "H_1402657-UK",
+   "ldhName": "dns1.bbc.com.",
+   "unicodeName": "dns1.bbc.com."
+  }
+ ]
+}

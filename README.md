@@ -3,7 +3,7 @@
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://raw.githubusercontent.com/geeknik/floodplain/master/LICENSE)
 [![Python Version](https://img.shields.io/badge/python-3.12+-green)](https://www.python.org)
-[![Stable Release](https://img.shields.io/badge/version-0.1.0-blue.svg)](https://github.com/geeknik/floodplain/releases/tag/v0.1.0)
+[![Stable Release](https://img.shields.io/badge/version-0.2.0-blue.svg)](https://github.com/geeknik/floodplain/releases/tag/v0.2.0)
 [![CI status](https://github.com/geeknik/floodplain/workflows/Tests/badge.svg)](https://github.com/geeknik/floodplain/actions?query=workflow%3A"Tests")
 [![Last Commit](https://img.shields.io/github/last-commit/geeknik/floodplain)](https://github.com/geeknik/floodplain/commits/master)
 [![Twitter Follow](https://img.shields.io/twitter/follow/geeknik?label=follow&style=social)](https://x.com/geeknik)
@@ -74,9 +74,9 @@ Tags `v4.0` and earlier in this repository are upstream SpiderFoot releases, not
 #### Stable build (packaged release):
 
 ```
- wget https://github.com/geeknik/floodplain/archive/v0.1.0.tar.gz
- tar zxvf v0.1.0.tar.gz
- cd floodplain-0.1.0
+ wget https://github.com/geeknik/floodplain/archive/v0.2.0.tar.gz
+ tar zxvf v0.2.0.tar.gz
+ cd floodplain-0.2.0
  python3 -m venv .venv
  .venv/bin/pip install --require-hashes -r requirements.lock
  .venv/bin/python sf.py -l 127.0.0.1:5001
@@ -315,7 +315,7 @@ Web Framework Identifier|Identify the usage of popular web frameworks like jQuer
 Web Server Identifier|Obtain web server banners to identify versions of web servers being used.|Internal
 Web Spider|Spidering of web-pages to extract content for searching.|Internal
 [WhatCMS](https://whatcms.org/)|Check web technology using WhatCMS.org API.|Tiered API
-Whois|Perform a WHOIS look-up on domain names and owned netblocks.|Internal
+Whois|Look up registration data (RDAP or WHOIS) for domain names and owned netblocks.|Internal
 [Whoisology](https://whoisology.com/)|Reverse Whois lookups using Whoisology.com.|Commercial API
 [Whoxy](https://www.whoxy.com/)|Reverse Whois lookups using Whoxy.com.|Commercial API
 [WiGLE](https://wigle.net/)|Query WiGLE to identify nearby WiFi access points.|Free API
