@@ -52,7 +52,6 @@ class sfp_tool_onesixtyone(SpiderFootPlugin):
 
     results = None
     errorState = False
-    communitiesFile = None
 
     def setup(self, sfc, userOpts=dict()):
         self.sf = sfc
@@ -63,16 +62,6 @@ class sfp_tool_onesixtyone(SpiderFootPlugin):
         for opt in userOpts.keys():
             self.opts[opt] = userOpts[opt]
 
-        # Write communities to file for use later on
-        try:
-            _, self.communitiesFile = tempfile.mkstemp("communities")
-            with open(self.communitiesFile, "w") as f:
-                for community in self.opts['communities'].split(","):
-                    f.write(community.strip() + "\n")
-        except Exception as e:
-            self.error(f"Unable to write communities file ({self.communitiesFile}): {e}")
-            self.errorState = True
-
     def watchedEvents(self):
         return ['IP_ADDRESS', 'NETBLOCK_OWNER']
 
@@ -82,6 +71,18 @@ class sfp_tool_onesixtyone(SpiderFootPlugin):
             'UDP_PORT_OPEN',
             'IP_ADDRESS'
         ]
+
+    def writeCommunities(self):
+        """Write the communities to a temporary file for the tool to read.
+
+        Returns:
+            tempfile.NamedTemporaryFile: file, which is deleted when closed
+        """
+        f = tempfile.NamedTemporaryFile("w", suffix="communities")
+        for community in self.opts['communities'].split(","):
+            f.write(community.strip() + "\n")
+        f.flush()
+        return f
 
     def handleEvent(self, event):
         eventName = event.eventType
@@ -153,48 +154,56 @@ class sfp_tool_onesixtyone(SpiderFootPlugin):
         if not targets:
             targets.append(eventData)
 
-        for target in targets:
-            args = [
-                exe,
-                "-c",
-                self.communitiesFile,
-                target
-            ]
-            try:
-                p = Popen(args, stdout=PIPE, stderr=PIPE, env=env)
-                out, stderr = p.communicate(input=None, timeout=60)
-                stdout = out.decode(sys.stdin.encoding)
-            except TimeoutExpired:
-                p.kill()
-                stdout, stderr = p.communicate()
-                self.debug(f"Timed out waiting for onesixtyone to finish on {target}")
-                continue
-            except Exception as e:
-                self.error(f"Unable to run onesixtyone: {e}")
-                continue
+        try:
+            communitiesFile = self.writeCommunities()
+        except Exception as e:
+            self.error(f"Unable to write communities file: {e}")
+            self.errorState = True
+            return
 
-            if p.returncode != 0:
-                self.error(f"Unable to read onesixtyone output\nstderr: {stderr}\nstdout: {stdout}")
-                continue
-
-            if not stdout:
-                self.debug(f"onesixtyone returned no output for {target}")
-                continue
-
-            for result in stdout.split("\n"):
-                srcevent = event
-
-                if target not in result:
+        with communitiesFile:
+            for target in targets:
+                args = [
+                    exe,
+                    "-c",
+                    communitiesFile.name,
+                    target
+                ]
+                try:
+                    p = Popen(args, stdout=PIPE, stderr=PIPE, env=env)
+                    out, stderr = p.communicate(input=None, timeout=60)
+                    stdout = out.decode(sys.stdin.encoding)
+                except TimeoutExpired:
+                    p.kill()
+                    stdout, stderr = p.communicate()
+                    self.debug(f"Timed out waiting for onesixtyone to finish on {target}")
+                    continue
+                except Exception as e:
+                    self.error(f"Unable to run onesixtyone: {e}")
                     continue
 
-                if target != eventData:
-                    srcevent = SpiderFootEvent("IP_ADDRESS", target, self.__name__, event)
-                    self.notifyListeners(srcevent)
+                if p.returncode != 0:
+                    self.error(f"Unable to read onesixtyone output\nstderr: {stderr}\nstdout: {stdout}")
+                    continue
 
-                e = SpiderFootEvent('UDP_PORT_OPEN', f"{target}:161", self.__name__, srcevent)
-                self.notifyListeners(e)
+                if not stdout:
+                    self.debug(f"onesixtyone returned no output for {target}")
+                    continue
 
-                e = SpiderFootEvent("UDP_PORT_OPEN_INFO", result, self.__name__, e)
-                self.notifyListeners(e)
+                for result in stdout.split("\n"):
+                    srcevent = event
+
+                    if target not in result:
+                        continue
+
+                    if target != eventData:
+                        srcevent = SpiderFootEvent("IP_ADDRESS", target, self.__name__, event)
+                        self.notifyListeners(srcevent)
+
+                    e = SpiderFootEvent('UDP_PORT_OPEN', f"{target}:161", self.__name__, srcevent)
+                    self.notifyListeners(e)
+
+                    e = SpiderFootEvent("UDP_PORT_OPEN_INFO", result, self.__name__, e)
+                    self.notifyListeners(e)
 
 # End of sfp_tool_onesixtyone class

@@ -3,6 +3,14 @@
 Versions follow SemVer. Before `1.0.0`, a minor version bump may contain
 breaking changes.
 
+## Unreleased
+
+### Fixed
+
+- `sfp_tool_onesixtyone` left a file in the system's temporary directory every
+  time it was loaded. You can delete the old ones, whose names end in
+  `communities`.
+
 ## 0.3.0 (2026-12-24)
 
 Upgrade if you scan through a proxy.
