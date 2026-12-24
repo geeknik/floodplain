@@ -206,19 +206,23 @@ class TestSpiderFootScanner(unittest.TestCase):
         """
         Test __init__(self, scanName, scanId, scanTarget, targetType, moduleList, globalOpts)
         """
-        opts = self.default_options
+        opts = dict(self.default_options)
         opts['_socks1type'] = 'HTTP'
         opts['_socks2addr'] = '127.0.0.1'
         opts['_socks3port'] = '8080'
         opts['_socks4user'] = 'user'
-        opts['_socks5pwd'] = 'password'
+        opts['_socks5pwd'] = 'S3CRET'
+        opts['_debug'] = True
+        opts['__logging'] = True
         opts['__modules__'] = dict()
         scan_id = str(uuid.uuid4())
         module_list = ['sfp__stor_db']
 
-        SpiderFootScanner("example scan name", scan_id, "spiderfoot.net", "IP_ADDRESS", module_list, opts, start=False)
+        with self.assertLogs(level='DEBUG') as logs:
+            SpiderFootScanner("example scan name", scan_id, "spiderfoot.net", "IP_ADDRESS", module_list, opts, start=False)
 
-        self.assertEqual('TBD', 'TBD')
+        self.assertIn('Using proxy: http://127.0.0.1:8080', '\n'.join(logs.output))
+        self.assertNotIn('S3CRET', '\n'.join(logs.output))
 
     def test_init_argument_globalOpts_proxy_without_port_should_set_proxy(self):
         """

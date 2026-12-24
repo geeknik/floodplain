@@ -75,3 +75,15 @@ class TestFetchUrlErrorLogging(unittest.TestCase):
         for record in logs.records:
             self.assertNotIn(SECRET, record.getMessage())
             self.assertIsNone(record.exc_info)
+
+    def test_proxy_password_is_not_logged(self):
+        sf = SpiderFoot(dict(self.default_options, _debug=True, __logging=True))
+        for password in (SECRET, f"a@{SECRET}", f"a/{SECRET}", f"a#{SECRET}", f"a {SECRET}"):
+            sf.socksProxy = f"socks5h://user:{password}@127.0.0.1:1"
+            for arguments in ({}, {'headOnly': True}, {'postData': 'x'}, {'noLog': True}):
+                with self.subTest(password=password, arguments=arguments), \
+                        self.assertLogs(sf.log, level='DEBUG') as logs:
+                    sf.fetchUrl("https://api.example.invalid/", **arguments)
+                    joined = "\n".join(logs.output)
+                    self.assertIn("proxy=socks5h://127.0.0.1:1,", joined)
+                    self.assertNotIn(SECRET, joined)

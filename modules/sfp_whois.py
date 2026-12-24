@@ -11,6 +11,10 @@
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
+import io
+import urllib.error
+import urllib.request
+
 import ipwhois
 import netaddr
 import whois
@@ -19,6 +23,23 @@ from floodplain import SpiderFootEvent, SpiderFootPlugin, rdap
 
 _BOOTSTRAP_URL = "https://data.iana.org/rdap/dns.json"
 _MAX_RESPONSE_SIZE = 1000000
+
+
+class _ProxyOpener(urllib.request.OpenerDirector):
+    """Send ipwhois' requests through a requests session, which uses the proxy."""
+
+    def __init__(self, session):
+        super().__init__()
+        self.session = session
+        # Proxy settings in the environment must not replace the configured one.
+        self.session.trust_env = False
+
+    def open(self, fullurl, data=None, timeout=None):  # noqa: A003
+        res = self.session.request(fullurl.get_method(), fullurl.full_url, data=fullurl.data,
+                                   headers=dict(fullurl.header_items()), timeout=timeout)
+        if not res.ok:
+            raise urllib.error.HTTPError(fullurl.full_url, res.status_code, res.reason, res.headers, None)
+        return io.BytesIO(res.content)
 
 
 class sfp_whois(SpiderFootPlugin):
@@ -125,7 +146,14 @@ class sfp_whois(SpiderFootPlugin):
         """
         self.debug(f"Sending WHOIS query for domain: {domain}")
         try:
-            whoisdata = whois.whois(domain)
+            if self.sf.socksProxy:
+                client = whois.NICClient()
+                client.get_socket = self.sf.proxySocket
+                name = whois.extract_domain(domain).encode("idna").decode("ascii")
+                whoisdata = whois.WhoisEntry.load(
+                    name, client.whois_lookup(None, name, 0, quiet=True, ignore_socket_errors=False))
+            else:
+                whoisdata = whois.whois(domain)
             data = str(whoisdata.text)
         except Exception as e:
             self.error(f"Unable to perform WHOIS query on {domain}: {e}")
@@ -136,6 +164,56 @@ class sfp_whois(SpiderFootPlugin):
             self.error(f"WHOIS data ({len(data)} bytes) is smaller than 250 bytes. Throttling from WHOIS server is probably happening. Ignoring response.")
             return None, None
         return data, whoisdata.get('registrar')
+
+    def queryAsnWhois(self, ip):
+        """Look up the ASN and registry of an IP address through the proxy.
+
+        Replaces ipwhois' Net.get_asn_whois(), which always connects directly.
+
+        Args:
+            ip (netaddr.IPAddress): IP address
+
+        Returns:
+            str: Team Cymru's answer
+
+        Raises:
+            ASNLookupError: look-up failed; ipwhois then tries HTTP
+        """
+        response = b""
+        try:
+            with self.sf.proxySocket() as sock:
+                sock.settimeout(15)
+                sock.connect(("whois.cymru.com", 43))
+                sock.sendall(f" -r -a -c -p -f {ip}\r\n".encode())
+                while len(response) < _MAX_RESPONSE_SIZE:
+                    data = sock.recv(4096)
+                    if not data:
+                        break
+                    response += data
+        except OSError as e:
+            raise ipwhois.exceptions.ASNLookupError(f"ASN lookup failed for {ip}: {e}") from None
+        return response.decode("utf-8", "replace")
+
+    def queryNetblock(self, ip):
+        """Look up the registration data of an IP address with RDAP.
+
+        Args:
+            ip (netaddr.IPAddress): IP address
+
+        Returns:
+            str: registration data, or None if the look-up failed
+        """
+        self.debug(f"Sending RDAP query for IP address: {ip}")
+        try:
+            if self.sf.socksProxy:
+                # ipwhois can only proxy HTTP: never use its DNS method, and replace its WHOIS one.
+                lookup = ipwhois.IPWhois(ip, proxy_opener=_ProxyOpener(self.sf.getSession()))
+                lookup.net.get_asn_whois = lambda retry_count=0: self.queryAsnWhois(ip)
+                return str(lookup.lookup_rdap(depth=1, asn_methods=['whois', 'http']))
+            return str(ipwhois.IPWhois(ip).lookup_rdap(depth=1))
+        except Exception as e:
+            self.error(f"Unable to perform WHOIS query on {ip}: {e}")
+            return None
 
     # Handle events sent to this module
     def handleEvent(self, event):
@@ -174,15 +252,7 @@ class sfp_whois(SpiderFootPlugin):
                 self.error(f"Invalid netblock {eventData}: {e}")
                 return
 
-            ip = netblock[0]
-            self.debug(f"Sending RDAP query for IP address: {ip}")
-
-            try:
-                # TODO: this should use the configured proxy
-                r = ipwhois.IPWhois(ip)
-                data = str(r.lookup_rdap(depth=1))
-            except Exception as e:
-                self.error(f"Unable to perform WHOIS query on {ip}: {e}")
+            data = self.queryNetblock(netblock[0])
         else:
             record = self.queryRdap(eventData)
             if record:

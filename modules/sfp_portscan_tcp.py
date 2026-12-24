@@ -60,6 +60,7 @@ class sfp_portscan_tcp(SpiderFootPlugin):
     portlist = list()
     portResults = dict()
     lock = None
+    proxyUsable = None
     errorState = False
 
     def setup(self, sfc, userOpts=dict()):
@@ -100,6 +101,24 @@ class sfp_portscan_tcp(SpiderFootPlugin):
     # What events this module produces
     def producedEvents(self):
         return ["TCP_PORT_OPEN", "TCP_PORT_OPEN_BANNER"]
+
+    def proxyIsUsable(self):
+        """Check that the proxy, if any, reports ports that cannot be reached.
+
+        Some proxies accept every connection before trying it, which would make
+        every port look open.
+
+        Returns:
+            bool: scan results can be trusted
+        """
+        if not self.sf.socksProxy:
+            return True
+        try:
+            # Reserved for documentation (RFC 5737): nothing can answer there.
+            self.sf.safeSocket("192.0.2.1", 9, self.opts['timeout']).close()
+        except Exception:
+            return True
+        return False
 
     def tryPort(self, ip, port):
         peer = f"{ip}:{port}"
@@ -210,6 +229,13 @@ class sfp_portscan_tcp(SpiderFootPlugin):
                 scanIps.append(ipaddr)
         else:
             scanIps.append(eventData)
+
+        if self.proxyUsable is None:
+            self.proxyUsable = self.proxyIsUsable()
+            if not self.proxyUsable:
+                self.error("The proxy accepts connections to unreachable addresses, so every port would look open. Not scanning.")
+                self.errorState = True
+                return
 
         for ipAddr in set(scanIps):
             if ipAddr in self.results:

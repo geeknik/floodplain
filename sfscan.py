@@ -179,7 +179,7 @@ class SpiderFootScanner():
             else:
                 proxy = f"{proxy_proto}{proxy_host}:{proxy_port}"
 
-            self.__sf.debug(f"Using proxy: {proxy}")
+            self.__sf.debug(f"Using proxy: {proxy_proto}{proxy_host}:{proxy_port}")
             self.__sf.socksProxy = proxy
         else:
             self.__sf.socksProxy = None

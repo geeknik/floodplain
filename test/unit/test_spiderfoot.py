@@ -1,9 +1,12 @@
 # test_spiderfoot.py
 import pytest
+import socks
+import ssl
 import unittest
 from unittest.mock import patch
 
 from sflib import SpiderFoot
+from test.unit.socks_server import SocksServer
 
 
 @pytest.mark.usefixtures
@@ -54,6 +57,28 @@ class TestSpiderFoot(unittest.TestCase):
 
         sf.scanId = 'new guid'
         self.assertEqual('new guid', sf.scanId)
+
+    def test_proxySocket_should_use_the_configured_proxy(self):
+        sf = SpiderFoot(self.default_options)
+        cases = (
+            ('socks5h://user:p%40ss@127.0.0.1:9050', (socks.SOCKS5, '127.0.0.1', 9050, True, b'user', b'p@ss')),
+            ('socks5://127.0.0.1:1080', (socks.SOCKS5, '127.0.0.1', 1080, True, None, None)),
+            ('socks4://127.0.0.1:1080', (socks.SOCKS4, '127.0.0.1', 1080, False, None, None)),
+            ('http://127.0.0.1:8080', (socks.HTTP, '127.0.0.1', 8080, True, None, None)),
+        )
+        for proxy, expected in cases:
+            with self.subTest(proxy=proxy):
+                sf.socksProxy = proxy
+                with sf.proxySocket() as sock:
+                    self.assertEqual(sock.proxy, expected)
+
+    def test_proxySocket_should_fail_without_a_usable_proxy(self):
+        sf = SpiderFoot(self.default_options)
+        for proxy in (None, '', 'socks5h://', 'unknown://127.0.0.1:1', '127.0.0.1:9050'):
+            with self.subTest(proxy=proxy):
+                sf.socksProxy = proxy
+                with self.assertRaises(ValueError):
+                    sf.proxySocket()
 
     def test_attribute_socksProxy(self):
         sf = SpiderFoot(dict())
@@ -556,19 +581,39 @@ class TestSpiderFoot(unittest.TestCase):
         self.assertIsInstance(validate_ip, bool)
         self.assertTrue(validate_ip)
 
-    @unittest.skip("todo")
-    def test_safe_socket(self):
+    def test_safe_sockets_should_use_the_proxy(self):
+        server = SocksServer.start(self)
+        server.banners = {22: b'SSH', 443: b'not TLS'}
+        server.refused = {81}
         sf = SpiderFoot(self.default_options)
-        sf.safeSocket(None, None, None)
+        sf.socksProxy = server.url
+        with sf.safeSocket('host.example', 22, 5) as sock:
+            self.assertEqual(sock.recv(10), b'SSH')
+        with self.assertRaises(ssl.SSLError):
+            sf.safeSSLSocket('host.example', 443, 5)
+        with self.assertRaises(OSError):
+            sf.safeSocket('host.example', 81, 5)
+        self.assertEqual(server.destinations, ['host.example:22', 'host.example:443', 'host.example:81'])
+        self.assertEqual(server.direct, [])
 
-        self.assertEqual('TBD', 'TBD')
-
-    @unittest.skip("todo")
-    def test_safe_ssl_socket(self):
+    def test_safe_sockets_should_not_connect_directly_if_the_proxy_is_unusable(self):
+        server = SocksServer.start(self)
         sf = SpiderFoot(self.default_options)
+        sf.socksProxy = 'unknown://127.0.0.1:1'
+        for method in (sf.safeSocket, sf.safeSSLSocket):
+            with self.subTest(method=method.__name__), self.assertRaises(ValueError):
+                method('192.0.2.1', 443, 5)
+        self.assertEqual(server.direct, [])
 
-        sf.safeSSLSocket(None, None, None, None)
-        self.assertEqual('TBD', 'TBD')
+    def test_safe_sockets_should_connect_directly_without_a_proxy(self):
+        server = SocksServer.start(self)
+        sf = SpiderFoot(self.default_options)
+        for method in (sf.safeSocket, sf.safeSSLSocket):
+            with self.subTest(method=method.__name__):
+                server.direct.clear()
+                with self.assertRaises(OSError):
+                    method('192.0.2.1', 443, 5)
+                self.assertEqual(server.direct, [('192.0.2.1', 443)])
 
     def test_parse_cert_should_return_a_dict(self):
         sf = SpiderFoot(self.default_options)

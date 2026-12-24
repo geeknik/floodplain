@@ -34,6 +34,7 @@ import dns.resolver
 import netaddr
 import OpenSSL
 import requests
+import socks
 import urllib3
 from publicsuffixlist import PublicSuffixList
 from floodplain import SpiderFootHelpers, cve
@@ -966,8 +967,40 @@ class SpiderFoot:
 
         return any(str(addr) == ip for addr in addrs)
 
-    def safeSocket(self, host: str, port: int, timeout: int) -> 'ssl.SSLSocket':
-        """Create a safe socket that's using SOCKS/TOR if it was enabled.
+    def proxySocket(self) -> 'socks.socksocket':
+        """Create an unconnected TCP socket that connects through the configured proxy.
+
+        Returns:
+            socks.socksocket: socket
+
+        Raises:
+            ValueError: no usable proxy is configured
+        """
+        proxy = urllib.parse.urlsplit(self.socksProxy or '')
+        proxy_type = {
+            'socks4': socks.SOCKS4,
+            'socks5': socks.SOCKS5,
+            'socks5h': socks.SOCKS5,
+            'http': socks.HTTP,
+        }.get(proxy.scheme)
+        # Never fall back to a direct connection, which would reveal our address.
+        if not proxy_type or not proxy.hostname:
+            raise ValueError("No usable proxy is configured")
+
+        families = {info[0] for info in socket.getaddrinfo(proxy.hostname, proxy.port, 0, socket.SOCK_STREAM)}
+        sock = socks.socksocket(socket.AF_INET if socket.AF_INET in families else socket.AF_INET6)
+        sock.set_proxy(
+            proxy_type,
+            proxy.hostname,
+            proxy.port,
+            rdns=proxy_type != socks.SOCKS4,  # plain SOCKS4 only takes IP addresses
+            username=urllib.parse.unquote(proxy.username) if proxy.username else None,
+            password=urllib.parse.unquote(proxy.password) if proxy.password else None,
+        )
+        return sock
+
+    def safeSocket(self, host: str, port: int, timeout: int) -> 'socket.socket':
+        """Connect to a TCP port, through the proxy if one is configured.
 
         Args:
             host (str): host
@@ -975,14 +1008,27 @@ class SpiderFoot:
             timeout (int): timeout
 
         Returns:
-            sock
+            socket.socket: connected socket
+
+        Raises:
+            Exception: connection failed; a direct one is never tried instead of the proxy
         """
-        sock = socket.create_connection((host, int(port)), int(timeout))
-        sock.settimeout(int(timeout))
+        if not self.socksProxy:
+            sock = socket.create_connection((host, int(port)), int(timeout))
+            sock.settimeout(int(timeout))
+            return sock
+
+        sock = self.proxySocket()
+        try:
+            sock.settimeout(int(timeout))
+            sock.connect((host, int(port)))
+        except Exception:
+            sock.close()
+            raise
         return sock
 
     def safeSSLSocket(self, host: str, port: int, timeout: int) -> 'ssl.SSLSocket':
-        """Create a safe SSL connection that's using SOCKs/TOR if it was enabled.
+        """Connect to a TLS port, through the proxy if one is configured.
 
         Args:
             host (str): host
@@ -990,7 +1036,10 @@ class SpiderFoot:
             timeout (int): timeout
 
         Returns:
-            sock
+            ssl.SSLSocket: connected socket
+
+        Raises:
+            Exception: connection failed; a direct one is never tried instead of the proxy
         """
         # Use a modern TLS context. ssl.wrap_socket() uses an insecure default
         # protocol and was removed in Python 3.12. Certificate verification is
@@ -1004,12 +1053,12 @@ class SpiderFoot:
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE  # noqa: DUO122  (intentional: this helper inspects arbitrary targets' certs)
-        s = socket.socket()
-        s.settimeout(int(timeout))
-        s.connect((host, int(port)))
-        sock = context.wrap_socket(s, server_hostname=host)
-        sock.do_handshake()
-        return sock
+        s = self.safeSocket(host, port, timeout)
+        try:
+            return context.wrap_socket(s, server_hostname=host)
+        except Exception:
+            s.close()
+            raise
 
     def parseCert(self, rawcert: str, fqdn: str = None, expiringdays: int = 30) -> dict:
         """Parse a PEM-format SSL certificate.
@@ -1301,7 +1350,9 @@ class SpiderFoot:
             for k in list(headers.keys()):
                 header[k] = str(headers[k])
 
-        request_log.append(f"proxy={self.socksProxy}")
+        # Without credentials, which may contain any character.
+        proxy_scheme, _, proxy_address = (self.socksProxy or '').partition('://')
+        request_log.append(f"proxy={proxy_scheme}://{proxy_address.rpartition('@')[2]}" if proxy_address else "proxy=None")
         request_log.append(f"user-agent={header['User-Agent']}")
         request_log.append(f"timeout={timeout}")
         request_log.append(f"cookies={cookies}")
