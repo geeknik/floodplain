@@ -39,6 +39,9 @@ Upgrade from 0.0.1 promptly: it contains the security problems listed below.
 
 ### Changed
 
+- CVE findings have a severity again. NVD retired the API the lookup used and
+  CIRCL changed its format, so every CVE was reported as unrated and the
+  vulnerability correlation rules did not fire.
 - `sfp_tool_trufflehog` and `sfp_tool_nuclei` require version 3 of their tools.
 - `sfp_tool_wappalyzer` was removed; Wappalyzer is no longer open source.
 - Fixed `sfp_tool_whatweb`, which crashed on every run.

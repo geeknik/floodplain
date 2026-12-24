@@ -36,7 +36,7 @@ import OpenSSL
 import requests
 import urllib3
 from publicsuffixlist import PublicSuffixList
-from floodplain import SpiderFootHelpers
+from floodplain import SpiderFootHelpers, cve
 
 # For hiding the SSL warnings coming from the requests lib
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)  # noqa: DUO131
@@ -70,6 +70,7 @@ class SpiderFoot:
 
         self.opts = deepcopy(options)
         self.log = logging.getLogger(f"floodplain.{__name__}")
+        self._cveRetryAt = {}
 
         # This is ugly but we don't want any fetches to fail - we expect
         # to encounter unverified SSL certs!
@@ -1491,8 +1492,63 @@ class SpiderFoot:
 
         return True
 
+    def _cveFetch(self, source: str, cveIds: list) -> dict:
+        """Fetch CVE records from one source and cache them.
+
+        A source that fails or limits our rate is left alone for a minute, so
+        an outage cannot stall a scan for one timeout per CVE.
+
+        Args:
+            source (str): circl (up to 100 IDs) or nist (one ID)
+            cveIds (list): valid CVE IDs
+
+        Returns:
+            dict: CVE ID to cve.CveRecord, without the CVEs the source lacks
+        """
+        if time.monotonic() < self._cveRetryAt.get(source, 0):
+            return {}
+
+        if source == "circl":
+            # "fkie_" selects CIRCL's copy of the NVD record, which has the scores.
+            ret = self.fetchUrl("https://vulnerability.circl.lu/api/vulnerability/bulk", timeout=30,
+                                headers={"Content-Type": "application/json"},
+                                postData=json.dumps({"ids": [f"fkie_{cveId.lower()}" for cveId in cveIds]}))
+        else:
+            ret = self.fetchUrl(f"https://services.nvd.nist.gov/rest/json/cves/2.0?cveId={cveIds[0]}", timeout=10)
+
+        records = cve.parseResponse(ret['content']) if ret and ret['code'] == "200" else None
+        if records is None:
+            self.debug(f"CVE lookup with {source} failed (HTTP {ret['code'] if ret else None}); pausing it")
+            self._cveRetryAt[source] = time.monotonic() + 60
+            return {}
+
+        records = {cveId: records[cveId] for cveId in cveIds if cveId in records}
+        for cveId, record in records.items():
+            self.cachePut(f"cverecord-{cveId}", cve.toCache(record))
+        return records
+
+    def _cveCached(self, cveId: str) -> cve.CveRecord:
+        text = self.cacheGet(f"cverecord-{cveId}", 24)
+        return cve.fromCache(text) if text else None
+
+    def cvePrefetch(self, cveIds: list) -> None:
+        """Load many CVEs into the cache with few requests.
+
+        Call this before calling cveInfo() for a list of CVEs. Sources allow so
+        few requests per minute that one per CVE leaves most of them unrated.
+
+        Args:
+            cveIds (list): CVE IDs; malformed ones are ignored
+        """
+        wanted = sorted({cveId for cveId in cveIds if cve.isCveId(cveId)})
+        missing = [cveId for cveId in wanted if not self._cveCached(cveId)]
+        for i in range(0, len(missing), 100):
+            self._cveFetch("circl", missing[i:i + 100])
+
     def cveInfo(self, cveId: str, sources: str = "circl,nist") -> (str, str):
-        """Look up a CVE ID for more information in the first available source.
+        """Look up the severity and description of a CVE.
+
+        CIRCL comes first because NVD allows only 5 requests per 30 seconds.
 
         Args:
             cveId (str): CVE ID, e.g. CVE-2018-15473
@@ -1501,77 +1557,24 @@ class SpiderFoot:
         Returns:
             (str, str): Appropriate event type and descriptive text
         """
-        sources = sources.split(",")
-        # VULNERABILITY_GENERAL is the generic type in case we don't have
-        # a real/mappable CVE.
-        eventType = "VULNERABILITY_GENERAL"
+        # The ID can come from a third party and is used in URLs.
+        if not cve.isCveId(cveId):
+            self.debug("Not looking up a malformed CVE ID")
+            return ("VULNERABILITY_GENERAL", f"{str(cveId)[:100]}\nScore: Unknown\nDescription: Unknown")
 
-        def cveRating(score: int) -> str:
-            if score == "Unknown":
-                return None
-            if score >= 0 and score <= 3.9:
-                return "LOW"
-            if score >= 4.0 and score <= 6.9:
-                return "MEDIUM"
-            if score >= 7.0 and score <= 8.9:
-                return "HIGH"
-            if score >= 9.0:
-                return "CRITICAL"
-            return None
+        record = self._cveCached(cveId)
+        for source in sources.split(","):
+            if not record and source in ("circl", "nist"):
+                record = self._cveFetch(source, [cveId]).get(cveId)
 
-        for source in sources:
-            jsondata = self.cacheGet(f"{source}-{cveId}", 86400)
+        if not record:
+            self.error(f"No CVE record available for {cveId}; reporting it without a severity")
+            record = cve.CveRecord([], None)
 
-            if not jsondata:
-                # Fetch data from source
-                if source == "nist":
-                    ret = self.fetchUrl(f"https://services.nvd.nist.gov/rest/json/cve/1.0/{cveId}", timeout=5)
-                if source == "circl":
-                    ret = self.fetchUrl(f"https://cve.circl.lu/api/cve/{cveId}", timeout=5)
-
-                if not ret:
-                    continue
-
-                if not ret['content']:
-                    continue
-
-                self.cachePut(f"{source}-{cveId}", ret['content'])
-                jsondata = ret['content']
-
-            try:
-                data = json.loads(jsondata)
-
-                if source == "circl":
-                    score = data.get('cvss', 'Unknown')
-                    rating = cveRating(score)
-                    if rating:
-                        eventType = f"VULNERABILITY_CVE_{rating}"
-                        return (eventType, f"{cveId}\n<SFURL>https://nvd.nist.gov/vuln/detail/{cveId}</SFURL>\n"
-                                f"Score: {score}\nDescription: {data.get('summary', 'Unknown')}")
-
-                if source == "nist":
-                    try:
-                        if data['result']['CVE_Items'][0]['impact'].get('baseMetricV3'):
-                            score = data['result']['CVE_Items'][0]['impact']['baseMetricV3']['cvssV3']['baseScore']
-                        else:
-                            score = data['result']['CVE_Items'][0]['impact']['baseMetricV2']['cvssV2']['baseScore']
-                        rating = cveRating(score)
-                        if rating:
-                            eventType = f"VULNERABILITY_CVE_{rating}"
-                    except Exception:
-                        score = "Unknown"
-
-                    try:
-                        descr = data['result']['CVE_Items'][0]['cve']['description']['description_data'][0]['value']
-                    except Exception:
-                        descr = "Unknown"
-
-                    return (eventType, f"{cveId}\n<SFURL>https://nvd.nist.gov/vuln/detail/{cveId}</SFURL>\n"
-                            f"Score: {score}\nDescription: {descr}")
-            except Exception as e:
-                self.debug(f"Unable to parse CVE response from {source.upper()}: {e}")
-                continue
-
-        return (eventType, f"{cveId}\nScore: Unknown\nDescription: Unknown")
+        # VULNERABILITY_GENERAL is the generic type for a CVE without a rating.
+        score = cve.pickScore(record.scores)
+        eventType = "VULNERABILITY_GENERAL" if score is None else f"VULNERABILITY_CVE_{cve.severity(score)}"
+        return (eventType, f"{cveId}\n<SFURL>https://nvd.nist.gov/vuln/detail/{cveId}</SFURL>\n"
+                f"Score: {'Unknown' if score is None else score}\nDescription: {record.description or 'Unknown'}")
 
 # end of SpiderFoot class

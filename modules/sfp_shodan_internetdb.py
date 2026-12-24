@@ -267,6 +267,9 @@ class sfp_shodan_internetdb(SpiderFootPlugin):
                 evt = SpiderFootEvent("CO_HOSTED_SITE", hostname, self.__name__, event)
             self.notifyListeners(evt)
 
+        if self.opts['cvelookup']:
+            self.sf.cvePrefetch(data['vulns'])
+
         for cve in sorted(set(data['vulns'])):
             if self.checkForStop():
                 return

@@ -400,6 +400,7 @@ class sfp_onyphe(SpiderFootPlugin):
                     if cves is None:
                         continue
 
+                    self.sf.cvePrefetch(cves)
                     for cve in cves:
                         if not cve:
                             continue

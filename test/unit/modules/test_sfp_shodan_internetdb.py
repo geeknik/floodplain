@@ -151,3 +151,12 @@ class TestModuleShodanInternetdb(unittest.TestCase):
         self.assertEqual(clean['hostnames'], ["ok.example.com"])
         self.assertEqual(clean['tags'], ["cloud"])
         self.assertEqual(clean['vulns'], ["CVE-2021-44228"])
+
+    def test_handleEvent_should_prefetch_cves_only_if_cvelookup_is_on(self):
+        for enabled in (True, False):
+            with self.subTest(cvelookup=enabled):
+                module = self._module({'cvelookup': enabled})
+                with patch.object(module.sf, 'cvePrefetch') as prefetch, \
+                        patch.object(module.sf, 'cveInfo', return_value=('VULNERABILITY_GENERAL', 'x')):
+                    self._run(module, self._event('IP_ADDRESS', '93.184.216.34'), {'code': '200', 'content': json.dumps(SAMPLE)})
+                self.assertEqual([c.args[0] for c in prefetch.call_args_list], [SAMPLE['vulns']] if enabled else [])

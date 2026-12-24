@@ -1,5 +1,6 @@
 import pytest
 import unittest
+from unittest.mock import patch
 
 from modules.sfp_onyphe import sfp_onyphe
 from sflib import SpiderFoot
@@ -47,3 +48,15 @@ class TestModuleOnyphe(unittest.TestCase):
 
         self.assertIsNone(result)
         self.assertTrue(module.errorState)
+
+    def test_handleEvent_should_prefetch_cves(self):
+        module = sfp_onyphe()
+        module.setup(SpiderFoot(self.default_options), {'api_key': 'x', 'age_limit_days': 0})
+        cves = ['CVE-2021-0001', 'CVE-2021-0002']
+        evt = SpiderFootEvent('IP_ADDRESS', '93.184.216.34', 'test', SpiderFootEvent('ROOT', 'example.com', '', ''))
+        with patch.object(module, 'query', side_effect=lambda kind, _: [{'results': [{'cve': cves}]}] if kind == 'vulnscan' else None), \
+                patch.object(module, 'notifyListeners'), patch.object(module.sf, 'cvePrefetch') as prefetch, \
+                patch.object(module.sf, 'cveInfo', return_value=('VULNERABILITY_GENERAL', 'x')) as info:
+            module.handleEvent(evt)
+        prefetch.assert_called_once_with(cves)
+        self.assertEqual(info.call_count, 2)

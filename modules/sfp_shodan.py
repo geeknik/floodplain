@@ -296,6 +296,7 @@ class sfp_shodan(SpiderFootPlugin):
             asns = list()
             products = list()
             vulnlist = list()
+            self.sf.cvePrefetch([vuln for r in rec['data'] for vuln in r.get('vulns') or {}])
             for r in rec['data']:
                 port = str(r.get('port'))
                 banner = r.get('banner')
