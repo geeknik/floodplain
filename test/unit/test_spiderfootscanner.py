@@ -245,12 +245,17 @@ class TestSpiderFootScanner(unittest.TestCase):
         ipv4 = (socket.AF_INET, 1, 6, '', ('192.0.2.9', 1080))
         ipv6 = (socket.AF_INET6, 1, 6, '', ('2001:db8::9', 1080, 0, 0))
         for addresses, expected in (([ipv6, ipv4], 'socks5h://192.0.2.9:1080'), ([ipv6], 'socks5h://[2001:db8::9]:1080')):
-            with self.subTest(expected=expected), patch('sfscan.socket.getaddrinfo', return_value=addresses):
+            with self.subTest(expected=expected), patch('socket.getaddrinfo', return_value=addresses):
                 self.assertEqual(self._scanner_proxy(_socks1type='5', _socks2addr='proxy.example', _socks3port=''), expected)
 
     def test_proxy_name_that_does_not_exist_should_fail_the_scan(self):
-        with patch('sfscan.socket.getaddrinfo', side_effect=socket.gaierror('unknown')), self.assertRaises(ValueError):
+        with patch('socket.getaddrinfo', side_effect=socket.gaierror('unknown')), self.assertRaises(ValueError):
             self._scanner_proxy(_socks1type='5', _socks2addr='proxy.example')
+
+    def test_invalid_proxy_port_should_fail_the_scan(self):
+        for port in ('abc', '-1', '65536'):
+            with self.subTest(port=port), self.assertRaisesRegex(ValueError, 'Invalid proxy port'):
+                self._scanner_proxy(_socks1type='5', _socks2addr='127.0.0.1', _socks3port=port)
 
     def test_proxy_credentials_should_be_encoded(self):
         self.assertEqual(

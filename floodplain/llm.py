@@ -71,7 +71,22 @@ class OpenRouterClient:
 
     def __init__(self, api_key: str, model: str, *,
                  base_url: str = DEFAULT_BASE_URL, timeout: int = 30,
-                 max_tokens: int = 2000, max_retries: int = 2) -> None:
+                 max_tokens: int = 2000, max_retries: int = 2,
+                 proxy: str = None) -> None:
+        """Initialise the client.
+
+        Args:
+            api_key (str): OpenRouter API key
+            model (str): OpenRouter model slug
+            base_url (str): API address, which must be OpenRouter's
+            timeout (int): seconds to wait for each request
+            max_tokens (int): response size limit
+            max_retries (int): further attempts after a failed one
+            proxy (str): proxy URL; requests never fall back to a direct connection
+
+        Raises:
+            ValueError: an argument is not usable
+        """
         if not isinstance(api_key, str) or not api_key:
             raise ValueError("api_key must be a non-empty string")
         if not isinstance(model, str) or not model:
@@ -91,6 +106,12 @@ class OpenRouterClient:
         self.timeout = int(timeout)
         self.max_tokens = int(max_tokens)
         self.max_retries = int(max_retries)
+
+        self.proxies = None
+        if proxy:
+            if proxy.startswith("socks4://"):  # leave looking up OpenRouter's name to the proxy
+                proxy = proxy.replace("socks4://", "socks4a://", 1)
+            self.proxies = {"http": proxy, "https": proxy}
 
     def chat(self, system: str, user: str) -> dict:
         """Send one chat completion and return the parsed JSON object content.
@@ -125,7 +146,7 @@ class OpenRouterClient:
         last_status = None
         for attempt in range(self.max_retries + 1):
             try:
-                resp = requests.post(url, headers=headers, json=body, timeout=self.timeout)
+                resp = requests.post(url, headers=headers, json=body, timeout=self.timeout, proxies=self.proxies)
             except requests.RequestException as e:
                 self.log.warning(f"LLM request error (attempt {attempt}): {type(e).__name__}")
                 if attempt >= self.max_retries:

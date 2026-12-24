@@ -5,8 +5,18 @@ breaking changes.
 
 ## Unreleased
 
+### Security
+
+- AI triage now contacts OpenRouter through the configured proxy, or fails.
+  Before, it connected directly, so OpenRouter could see your address. A SOCKS4
+  proxy must support SOCKS4a for this.
+
 ### Fixed
 
+- `sf.py --triage` ignored the saved settings and always reported that AI triage
+  was not configured.
+- An invalid proxy port left a scan without a failed status. It now fails with a
+  message that names the port.
 - `sfp_tool_onesixtyone` left a file in the system's temporary directory every
   time it was loaded. You can delete the old ones, whose names end in
   `communities`.

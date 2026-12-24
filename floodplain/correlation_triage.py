@@ -9,6 +9,7 @@ import logging
 import os
 import time
 
+from floodplain.helpers import SpiderFootHelpers
 from floodplain.llm import OpenRouterClient, LLMError
 
 PRIORITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
@@ -154,7 +155,7 @@ class CorrelationTriage:
             dict: {enabled, triaged, truncated, model}
 
         Raises:
-            LLMError: the LLM call or its response was unusable (nothing stored).
+            LLMError: the proxy settings, the LLM call or its response was unusable (nothing stored).
         """
         if not self.is_enabled():
             self.log.info("LLM triage requested but feature is not configured.")
@@ -164,6 +165,12 @@ class CorrelationTriage:
         model = str(self.config.get("_llm_model") or "")
         if not model:
             raise LLMError("No LLM model configured")
+
+        try:
+            proxy = SpiderFootHelpers.proxyUrl(self.config)
+        except ValueError as e:
+            self.log.error(f"AI triage was not sent: {e}")
+            raise LLMError("The proxy settings are not usable") from None
 
         # Fetch the correlations once and reuse for both the payload and the
         # index->id map (built before any truncation/sort so it stays correct).
@@ -187,6 +194,7 @@ class CorrelationTriage:
             model=model,
             timeout=int(self.config.get("_llm_timeout", 120)),
             max_tokens=int(self.config.get("_llm_max_tokens", 4000)),
+            proxy=proxy,
         )
         raw = client.chat(SYSTEM_PROMPT, json.dumps(payload))
         results = self.validate_results(raw, id_by_index)

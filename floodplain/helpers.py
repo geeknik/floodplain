@@ -5,6 +5,7 @@ import os
 import os.path
 import random
 import re
+import socket
 import ssl
 import sys
 import typing
@@ -215,6 +216,65 @@ class SpiderFootHelpers():
         if net.prefixlen < max_prefix:
             return False
         return net.size <= SpiderFootHelpers.NETBLOCK_HARD_MAX_HOSTS
+
+    @staticmethod
+    def proxyUrl(config: dict) -> typing.Optional[str]:
+        """Build the URL of the proxy in the global settings.
+
+        The proxy's own name is looked up here, because it is the only name
+        that may be looked up without the proxy.
+
+        Args:
+            config (dict): global settings
+
+        Returns:
+            str: proxy URL with an IP address as host, or None if no proxy is configured
+
+        Raises:
+            ValueError: the settings are not usable, so nothing may connect
+        """
+        proxy_type = config.get('_socks1type')
+        if not proxy_type:
+            return None
+
+        try:
+            # With socks5h, the proxy looks up names.
+            scheme, default_port = {
+                '4': ('socks4', 1080),
+                '5': ('socks5h', 1080),
+                'HTTP': ('http', 8080),
+                'TOR': ('socks5h', 9050),
+            }[proxy_type]
+        except KeyError:
+            raise ValueError(f"Invalid proxy type: {proxy_type}") from None
+
+        host = config.get('_socks2addr')
+        if not host:
+            raise ValueError(f"Proxy type is set ({proxy_type}) but proxy address value is blank")
+
+        try:
+            port = int(config.get('_socks3port') or 0) or default_port
+        except ValueError:
+            port = -1
+        if not 0 < port < 65536:
+            raise ValueError(f"Invalid proxy port: {config.get('_socks3port')}")
+
+        try:
+            addresses = socket.getaddrinfo(host.strip('[]'), port, 0, socket.SOCK_STREAM)
+        except OSError as e:
+            raise ValueError(f"Could not look up proxy address {host}: {e}") from None
+        # Prefer IPv4, which local proxies listen on more often.
+        address = min(addresses, key=lambda info: info[0] != socket.AF_INET)[4][0]
+        if ':' in address:
+            address = f"[{address}]"
+
+        # Encode what would end the credentials early. Values that were
+        # already encoded, to work around that, stay as they are.
+        username = urllib.parse.quote(str(config.get('_socks4user') or ''), safe='%')
+        password = urllib.parse.quote(str(config.get('_socks5pwd') or ''), safe='%')
+        credentials = f"{username}:{password}@" if username or password else ''
+
+        return f"{scheme}://{credentials}{address}:{port}"
 
     @staticmethod
     def dataFile(name: str, legacyName: str) -> str:

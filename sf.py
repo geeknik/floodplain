@@ -94,7 +94,7 @@ def main() -> None:
         '_internettlds': "List of Internet TLDs.",
         '_internettlds_cache': "Hours to cache the Internet TLD list. This can safely be quite a long time given that the list doesn't change too often.",
         '_genericusers': "List of usernames that if found as usernames or as part of e-mail addresses, should be treated differently to non-generics.",
-        '_socks1type': "SOCKS Server Type. Can be '4', '5', 'HTTP' or 'TOR'. Everything a scan does then uses the proxy or fails; external tools that cannot use it do not run.",
+        '_socks1type': "SOCKS Server Type. Can be '4', '5', 'HTTP' or 'TOR'. Scans and AI triage then use the proxy or fail; external tools that cannot use it do not run.",
         '_socks2addr': 'SOCKS Server IP Address.',
         '_socks3port': 'SOCKS Server TCP Port. Usually 1080 for 4/5, 8080 for HTTP and 9050 for TOR.',
         '_socks4user': 'SOCKS Username. Valid only for SOCKS4 and SOCKS5 servers.',
@@ -222,7 +222,7 @@ def main() -> None:
 
     if args.triage:
         from floodplain import CorrelationTriage
-        triage = CorrelationTriage(dbh, sfConfig)
+        triage = CorrelationTriage(dbh, SpiderFoot(sfConfig).configUnserialize(dbh.configGet(), sfConfig))
         if not triage.is_enabled():
             log.error("AI triage is not configured. Set _llm_enabled and an OpenRouter key "
                       "(config or FLOODPLAIN_OPENROUTER_API_KEY).")

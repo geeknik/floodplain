@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from floodplain.correlation_triage import CorrelationTriage
+from test.unit.socks_server import SocksServer
 
 
 class TestCorrelationTriageEnablement(unittest.TestCase):
@@ -156,6 +157,30 @@ class TestCorrelationTriageRun(unittest.TestCase):
             with self.assertRaises(LLMError):
                 t.triage("scan-x")
         dbh.correlationLlmCreate.assert_not_called()
+
+    def test_request_goes_through_the_configured_proxy(self):
+        from floodplain.llm import LLMError
+        proxy = SocksServer.start(self)
+        dbh = self._dbh(self._correlations(1))
+        t = CorrelationTriage(dbh=dbh, config={
+            "_llm_enabled": True, "_llm_api_key": "k", "_llm_model": "test/model",
+            "_socks1type": "5", "_socks2addr": "127.0.0.1", "_socks3port": str(proxy.server_address[1]),
+        })
+        with patch("floodplain.llm.time.sleep"), self.assertRaises(LLMError):
+            t.triage("scan-x")  # the test proxy does not speak TLS
+        self.assertEqual(set(proxy.destinations), {"openrouter.ai:443"})
+        self.assertEqual(proxy.direct, [])
+
+    def test_unusable_proxy_settings_send_nothing(self):
+        from floodplain.llm import LLMError
+        for options in ({"_socks1type": "bogus", "_socks2addr": "127.0.0.1"}, {"_socks1type": "5", "_socks2addr": ""}):
+            with self.subTest(options=options):
+                cfg = {"_llm_enabled": True, "_llm_api_key": "k", "_llm_model": "test/model"} | options
+                t = CorrelationTriage(dbh=self._dbh(self._correlations(1)), config=cfg)
+                with patch("floodplain.correlation_triage.OpenRouterClient") as client, \
+                        self.assertLogs("floodplain.correlation_triage", "ERROR"), self.assertRaises(LLMError):
+                    t.triage("scan-x")
+                client.assert_not_called()
 
     def test_truncates_when_over_cap(self):
         dbh = self._dbh(self._correlations(5))
