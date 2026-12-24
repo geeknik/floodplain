@@ -139,3 +139,22 @@ class TestModuleCountryName(unittest.TestCase):
         result = module.handleEvent(evt)
 
         self.assertIsNone(result)
+
+    def test_detectCountryFromData_should_read_country_fields(self):
+        cases = (
+            ('Registrant Country: US', ['United States']),
+            ('Registrant City: Paris\r\nRegistrant Country: FR\r\nRegistrant Phone: +33.1', ['France']),
+            ('country:        DE\nphone: 1', ['Germany']),
+            ('Registrant Country: us', ['United States']),
+            ('Registrant Country: US\nAdmin Country: US\nTech Country: CA', ['Canada', 'United States']),
+            ('Registrant Country: Germany', ['Germany']),
+            ('Registrant Country: REDACTED FOR PRIVACY', []),
+            ('Registrant Country: \nUS', []),
+            ('Registrant Country: XX', []),
+            ('Registrant State: CA', []),
+        )
+        module = sfp_countryname()
+        module.setup(SpiderFoot(self.default_options), dict())
+        for data, expected in cases:
+            with self.subTest(data=data):
+                self.assertEqual(sorted(module.detectCountryFromData(data)), expected)

@@ -154,14 +154,12 @@ class sfp_countryname(SpiderFootPlugin):
                 countries.append(countryName)
 
         # Look for "Country: ", usually found in Whois records
-        matchCountries = re.findall("country: (.+?)", srcData, re.IGNORECASE)
-        if matchCountries:
-            for m in matchCountries:
-                m = m.strip()
-                if m in abbvCountryCodes:
-                    countries.append(abbvCountryCodes[m])
-                if m in abbvCountryCodes.values():
-                    countries.append(m)
+        for m in re.findall(r"country:[ \t]*([^\r\n]+)", srcData, re.IGNORECASE):
+            m = m.strip()
+            if m.upper() in abbvCountryCodes:
+                countries.append(abbvCountryCodes[m.upper()])
+            if m in abbvCountryCodes.values():
+                countries.append(m)
 
         return list(set(countries))
 
