@@ -1,5 +1,6 @@
 # test_spiderfootplugin.py
 import pytest
+import queue
 import unittest
 
 from sflib import SpiderFoot
@@ -168,6 +169,20 @@ class TestSpiderFootPlugin(unittest.TestCase):
         sfp.registerListener(None)
 
         self.assertEqual('TBD', 'TBD')
+
+    def test_output_filter_with_several_types(self):
+        """sf.py -x passes the requested event types as a list."""
+        sfp = SpiderFootPlugin()
+        sfp.setTarget(SpiderFootTarget("example.com", "INTERNET_NAME"))
+        sfp.outgoingEventQueue = queue.Queue()
+        sfp.setOutputFilter(["IP_ADDRESS", "EMAILADDR"])
+
+        event = SpiderFootEvent("ROOT", "example.com", "", "")
+        for event_type in ("IP_ADDRESS", "EMAILADDR", "INTERNET_NAME", "RAW_RIR_DATA", "ADDRESS"):
+            sfp.notifyListeners(SpiderFootEvent(event_type, "data", "test", event))
+
+        found = [sfp.outgoingEventQueue.get_nowait().eventType for _ in range(sfp.outgoingEventQueue.qsize())]
+        self.assertEqual(found, ["IP_ADDRESS", "EMAILADDR", "INTERNET_NAME"])
 
     def test_setOutputFilter_should_set_output_filter(self):
         """
