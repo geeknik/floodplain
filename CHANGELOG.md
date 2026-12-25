@@ -3,7 +3,7 @@
 Versions follow SemVer. Before `1.0.0`, a minor version bump may contain
 breaking changes.
 
-## Unreleased
+## 0.3.2 (2026-12-24)
 
 ### Security
 
