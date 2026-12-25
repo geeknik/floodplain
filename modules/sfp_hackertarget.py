@@ -100,6 +100,40 @@ class sfp_hackertarget(SpiderFootPlugin):
             'AFFILIATE_INTERNET_NAME_UNRESOLVED'
         ]
 
+    def query(self, endpoint, qry):
+        """Query the HackerTarget API.
+
+        Args:
+            endpoint (str): API endpoint
+            qry (str): IP address or domain name
+
+        Returns:
+            str: plain text response
+        """
+        params = urllib.parse.urlencode({
+            'q': qry
+        })
+
+        res = self.sf.fetchUrl(
+            f"https://api.hackertarget.com/{endpoint}/?{params}",
+            useragent=self.opts['_useragent'],
+            timeout=self.opts['_fetchtimeout']
+        )
+
+        content = res['content']
+
+        # An exceeded quota and other errors are also sent as plain text
+        if res['code'] == '429' or (content and content.startswith("API count exceeded")):
+            self.error("You are being rate-limited by HackerTarget")
+            self.errorState = True
+            return None
+
+        if not content or res['code'] != '200' or content.startswith("error"):
+            self.error(f"Unable to fetch {endpoint} for {qry} from HackerTarget.com.")
+            return None
+
+        return content
+
     def httpHeaders(self, ip):
         """Retrieve HTTP headers for IP address
 
@@ -109,32 +143,17 @@ class sfp_hackertarget(SpiderFootPlugin):
         Returns:
             dict: HTTP headers
         """
-        params = urllib.parse.urlencode({
-            'q': ip
-        })
-
-        res = self.sf.fetchUrl(
-            f"https://api.hackertarget.com/httpheaders/?{params}",
-            useragent=self.opts['_useragent'],
-            timeout=self.opts['_fetchtimeout']
-        )
-
-        if res['content'] is None:
-            self.error(f"Unable to fetch HTTP headers for {ip} from HackerTarget.com.")
+        content = self.query('httpheaders', ip)
+        if not content:
             return None
 
-        if res['code'] == '429':
-            self.error("You are being rate-limited by HackerTarget")
-            self.errorState = True
-            return None
-
-        if not res['content'].startswith('HTTP/'):
+        if not content.startswith('HTTP/'):
             self.debug(f"Found no HTTP headers for {ip}")
             return None
 
         headers = dict()
 
-        for header in res['content'].splitlines():
+        for header in content.splitlines():
             if ': ' not in header:
                 continue
             k = header.split(': ')[0].lower()
@@ -152,28 +171,13 @@ class sfp_hackertarget(SpiderFootPlugin):
         Returns:
             list: DNS zone
         """
-        params = urllib.parse.urlencode({
-            'q': ip
-        })
-
-        res = self.sf.fetchUrl(
-            f"https://api.hackertarget.com/zonetransfer/?{params}",
-            useragent=self.opts['_useragent'],
-            timeout=self.opts['_fetchtimeout']
-        )
-
-        if res['content'] is None:
-            self.error(f"Unable to fetch DNS zone for {ip} from HackerTarget.com.")
-            return None
-
-        if res['code'] == '429':
-            self.error("You are being rate-limited by HackerTarget")
-            self.errorState = True
+        content = self.query('zonetransfer', ip)
+        if not content:
             return None
 
         records = list()
 
-        for record in res['content'].splitlines():
+        for record in content.splitlines():
             if record.strip().startswith(';'):
                 continue
             if record.strip() == '':
@@ -191,29 +195,14 @@ class sfp_hackertarget(SpiderFootPlugin):
         Returns:
             list: (co)hosts on provided IP addresses
         """
-        params = urllib.parse.urlencode({
-            'q': ip
-        })
-
-        res = self.sf.fetchUrl(
-            f"https://api.hackertarget.com/reverseiplookup/?{params}",
-            useragent=self.opts['_useragent'],
-            timeout=self.opts['_fetchtimeout']
-        )
-
-        if res['content'] is None:
-            self.error("Unable to fetch hackertarget.com content.")
+        content = self.query('reverseiplookup', ip)
+        if not content:
             return None
 
-        if res['code'] == '429':
-            self.error("You are being rate-limited by HackerTarget")
-            self.errorState = True
+        if "No records" in content:
             return None
 
-        if "No records" in res['content']:
-            return None
-
-        hosts = res['content'].split('\n')
+        hosts = [host.strip() for host in content.splitlines() if host.strip()]
 
         self.debug(f"Found {len(hosts)} on {ip}")
 
@@ -309,7 +298,7 @@ class sfp_hackertarget(SpiderFootPlugin):
         myres = list()
 
         for ip in qrylist:
-            if self.checkForStop():
+            if self.checkForStop() or self.errorState:
                 return
 
             hosts = self.reverseIpLookup(ip)

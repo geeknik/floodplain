@@ -131,7 +131,7 @@ class sfp_abusech(SpiderFootPlugin):
         return False
 
     def retrieveFeodoTrackerBlacklist(self):
-        blacklist = self.sf.cacheGet('abusech_feodo', 24)
+        blacklist = self.sf.cacheGet('abusech_feodo', self.opts.get('cacheperiod', 24))
 
         if blacklist is not None:
             return self.parseFeodoTrackerBlacklist(blacklist)
@@ -202,7 +202,7 @@ class sfp_abusech(SpiderFootPlugin):
         return False
 
     def retrieveSslBlacklist(self):
-        blacklist = self.sf.cacheGet('abusech_ssl', 24)
+        blacklist = self.sf.cacheGet('abusech_ssl', self.opts.get('cacheperiod', 24))
 
         if blacklist is not None:
             return self.parseSslBlacklist(blacklist)
@@ -281,7 +281,7 @@ class sfp_abusech(SpiderFootPlugin):
         return False
 
     def retrieveUrlHausBlacklist(self):
-        blacklist = self.sf.cacheGet('abusech_urlhaus', 24)
+        blacklist = self.sf.cacheGet('abusech_urlhaus', self.opts.get('cacheperiod', 24))
 
         if blacklist is not None:
             return self.parseUrlHausBlacklist(blacklist)
@@ -389,7 +389,7 @@ class sfp_abusech(SpiderFootPlugin):
         else:
             return
 
-        if targetType in ['ip', 'netblock']:
+        if targetType in ['ip', 'netblock'] and self.opts['abusefeodoip']:
             self.debug(f"Checking maliciousness of {eventData} ({eventName}) with Abuse.ch Feodo Tracker")
             if self.queryFeodoTrackerBlacklist(eventData, targetType):
                 url = "https://feodotracker.abuse.ch/downloads/ipblocklist.txt"
@@ -397,6 +397,7 @@ class sfp_abusech(SpiderFootPlugin):
                 evt = SpiderFootEvent(evtType, text, self.__name__, event)
                 self.notifyListeners(evt)
 
+        if targetType in ['ip', 'netblock'] and self.opts['abusesslblip']:
             self.debug(f"Checking maliciousness of {eventData} ({eventName}) with Abuse.ch SSL Blacklist")
             if self.querySslBlacklist(eventData, targetType):
                 url = "https://sslbl.abuse.ch/blacklist/sslipblacklist.csv"
@@ -404,7 +405,7 @@ class sfp_abusech(SpiderFootPlugin):
                 evt = SpiderFootEvent(evtType, text, self.__name__, event)
                 self.notifyListeners(evt)
 
-        if targetType in ['ip', 'domain']:
+        if targetType in ['ip', 'domain'] and self.opts['abuseurlhaus']:
             self.debug(f"Checking maliciousness of {eventData} ({eventName}) with Abuse.ch URL Haus")
             if self.queryUrlHausBlacklist(eventData, targetType):
                 url = "https://urlhaus.abuse.ch/downloads/csv_recent/"

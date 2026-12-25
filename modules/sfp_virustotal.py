@@ -105,7 +105,8 @@ class sfp_virustotal(SpiderFootPlugin):
             "INTERNET_NAME",
             "AFFILIATE_INTERNET_NAME",
             "INTERNET_NAME_UNRESOLVED",
-            "DOMAIN_NAME"
+            "DOMAIN_NAME",
+            "AFFILIATE_DOMAIN_NAME",
         ]
 
     def queryIp(self, qry):

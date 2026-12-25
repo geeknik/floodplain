@@ -13,6 +13,7 @@
 
 import json
 import time
+import urllib.parse
 
 from floodplain import SpiderFootEvent, SpiderFootPlugin
 
@@ -82,9 +83,16 @@ class sfp_etherscan(SpiderFootPlugin):
         ]
 
     def query(self, qry):
-        queryString = f"https://api.etherscan.io/api?module=account&action=balance&address={qry}&tag=latest&apikey={self.opts['api_key']}"
-        # Wallet balance
-        res = self.sf.fetchUrl(queryString,
+        # Wallet balance on Ethereum mainnet (chain ID 1)
+        params = urllib.parse.urlencode({
+            'chainid': 1,
+            'module': 'account',
+            'action': 'balance',
+            'address': qry,
+            'tag': 'latest',
+            'apikey': self.opts['api_key']
+        })
+        res = self.sf.fetchUrl(f"https://api.etherscan.io/v2/api?{params}",
                                timeout=self.opts['_fetchtimeout'],
                                useragent=self.opts['_useragent'])
 
@@ -128,10 +136,22 @@ class sfp_etherscan(SpiderFootPlugin):
             self.info(f"No Etherscan data found for {eventData}")
             return
 
-        # Value returned by etherscan was too large in comparison to actual wallet balance
-        balance = float(data.get('result')) / 1000000000000000000
+        # Errors are also sent with HTTP status 200
+        result = str(data.get('result')).split('|')[0]
+        if str(data.get('status')) != "1":
+            self.error(f"Etherscan returned an error for {eventData}: {result}")
+            if "API Key" in result:
+                self.errorState = True
+            return
 
-        evt = SpiderFootEvent("ETHEREUM_BALANCE", f"{str(balance)} ETH", self.__name__, event)
+        try:
+            # The balance is in wei
+            balance = int(result) / 10**18
+        except ValueError:
+            self.error(f"Etherscan returned an invalid balance for {eventData}")
+            return
+
+        evt = SpiderFootEvent("ETHEREUM_BALANCE", f"{balance} ETH", self.__name__, event)
         self.notifyListeners(evt)
 
         evt = SpiderFootEvent("RAW_RIR_DATA", str(data), self.__name__, event)

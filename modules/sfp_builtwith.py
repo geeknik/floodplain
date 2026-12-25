@@ -86,7 +86,8 @@ class sfp_builtwith(SpiderFootPlugin):
     def producedEvents(self):
         return ["INTERNET_NAME", "EMAILADDR", "EMAILADDR_GENERIC", "RAW_RIR_DATA",
                 "WEBSERVER_TECHNOLOGY", "PHONE_NUMBER", "DOMAIN_NAME",
-                "CO_HOSTED_SITE", "IP_ADDRESS", "WEB_ANALYTICS_ID"]
+                "CO_HOSTED_SITE", "IP_ADDRESS", "WEB_ANALYTICS_ID",
+                "AFFILIATE_INTERNET_NAME", "AFFILIATE_DOMAIN_NAME"]
 
     def queryRelationships(self, t):
         url = f"https://api.builtwith.com/rv1/api.json?LOOKUP={t}&KEY={self.opts['api_key']}"

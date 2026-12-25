@@ -191,7 +191,11 @@ class sfp_spur(SpiderFootPlugin):
             if content is None:
                 continue
 
-            data = json.loads(content)
+            try:
+                data = json.loads(content)
+            except Exception as e:
+                self.error(f"Error processing JSON response from spur.us: {e}")
+                continue
 
             # For netblocks, create the event for the IP address to link to later
             if eventName.startswith("NETBLOCK_"):
@@ -206,21 +210,11 @@ class sfp_spur(SpiderFootPlugin):
             geoTag = data.get('geoLite')
 
             if geoTag:
-                city = geoTag.get('city')
-                country = geoTag.get('country')
-                state = geoTag.get('state')
+                geoInfo = ", ".join(filter(None, (geoTag.get(key) for key in ('city', 'state', 'country'))))
 
-                geoInfo = ""
-                if city:
-                    geoInfo += city + ", "
-
-                if state:
-                    geoInfo += state + ", "
-
-                if country:
-                    geoInfo += country
-
-                if eventName.startswith("NETBLOCK_"):
+                if not geoInfo:
+                    self.debug(f"No location found for {addr}")
+                elif eventName.startswith("NETBLOCK_"):
                     evt = SpiderFootEvent("GEOINFO", geoInfo, self.__name__, ipEvt)
                     self.notifyListeners(evt)
                 elif eventName.startswith("AFFILIATE_"):
@@ -246,12 +240,12 @@ class sfp_spur(SpiderFootPlugin):
                         evt = SpiderFootEvent("COMPANY_NAME", orgName, self.__name__, event)
                         self.notifyListeners(evt)
 
-            vpnOperators = data.get('vpnOperators')
+            vpnOperators = data.get('vpnOperators') or {}
 
             vpnOperatorsExists = vpnOperators.get('exists')
 
             if vpnOperatorsExists:
-                vpnOperatorNames = vpnOperators.get('operators')
+                vpnOperatorNames = vpnOperators.get('operators') or []
 
                 maliciousIPDesc = "spur.us [" + str(addr) + "]\n"
                 maliciousIPDesc += "VPN Operators : "

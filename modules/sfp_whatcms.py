@@ -124,7 +124,7 @@ class sfp_whatcms(SpiderFootPlugin):
             return None
 
         if res['code'] != '200':
-            self.error('Unexpected reply from WhatCMS.org: ' + res['code'])
+            self.error(f"Unexpected reply from WhatCMS.org: {res['code']}")
             self.errorState = True
             return None
 
@@ -161,8 +161,7 @@ class sfp_whatcms(SpiderFootPlugin):
             return None
 
         if code == '111':
-            self.error('API error: Invalid URL')
-            self.errorState = True
+            self.debug('Invalid URL')
             return None
 
         if code == '120':
@@ -181,8 +180,7 @@ class sfp_whatcms(SpiderFootPlugin):
             return None
 
         if code == '201':
-            self.error('API error: CMS or Host not found')
-            self.errorState = True
+            self.debug('CMS or host not found')
             return None
 
         if code != '200':

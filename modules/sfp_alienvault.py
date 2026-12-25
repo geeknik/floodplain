@@ -285,7 +285,7 @@ class sfp_alienvault(SpiderFootPlugin):
                 if self.errorState:
                     break
 
-                data = self.queryHostnameUrlList(eventData, page=page)
+                data = self.queryHostnameUrlList(eventData, page=page) or {}
                 page += 1
 
                 url_list = data.get('url_list')
@@ -309,7 +309,7 @@ class sfp_alienvault(SpiderFootPlugin):
                     if self.errorState:
                         break
 
-                    data = self.queryDomainUrlList(eventData, page=page)
+                    data = self.queryDomainUrlList(eventData, page=page) or {}
                     page += 1
 
                     url_list = data.get('url_list')

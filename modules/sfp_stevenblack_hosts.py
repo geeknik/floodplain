@@ -83,7 +83,7 @@ class sfp_stevenblack_hosts(SpiderFootPlugin):
         return False
 
     def retrieveBlocklist(self):
-        blocklist = self.sf.cacheGet('stevenblack_hosts', 24)
+        blocklist = self.sf.cacheGet('stevenblack_hosts', self.opts.get('cacheperiod', 24))
 
         if blocklist is not None:
             return self.parseBlocklist(blocklist)
@@ -128,12 +128,13 @@ class sfp_stevenblack_hosts(SpiderFootPlugin):
                 continue
             if line.startswith('#'):
                 continue
-            host = line.strip().split(" ")[1]
+            fields = line.split()
+            if len(fields) < 2:
+                continue
+            host = fields[1]
             # Note: Validation with sf.validHost() is too slow to use here
             # if not self.sf.validHost(host, self.opts['_internettlds']):
             #    continue
-            if not host:
-                continue
             hosts.append(host.lower())
 
         return hosts

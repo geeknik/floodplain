@@ -80,7 +80,8 @@ class sfp_jsonwhoiscom(SpiderFootPlugin):
     def producedEvents(self):
         return ["RAW_RIR_DATA", "DOMAIN_REGISTRAR", "DOMAIN_WHOIS", "PROVIDER_DNS",
                 "EMAILADDR", "EMAILADDR_GENERIC", "PHONE_NUMBER", "PHYSICAL_ADDRESS",
-                "AFFILIATE_DOMAIN_UNREGISTERED"]
+                "AFFILIATE_DOMAIN_UNREGISTERED",
+                "AFFILIATE_EMAILADDR", "AFFILIATE_DOMAIN_WHOIS"]
 
     # Query domain
     # https://jsonwhois.com/docs

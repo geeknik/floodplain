@@ -154,6 +154,7 @@ class sfp_viewdns(SpiderFootPlugin):
             self.debug(f"Looping at ViewDNS page {page}")
             self.accum.extend(response.get(responsekey))
             self.query(qry, querytype, page + 1)
+            return
 
         # We are at the last or only page
         self.accum.extend(response.get(responsekey, []))

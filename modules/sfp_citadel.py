@@ -102,14 +102,24 @@ class sfp_citadel(SpiderFootPlugin):
             'key': apikey
         }
 
-        res = self.sf.fetchUrl("https://leak-lookup.com/api/search",
-                               postData=urllib.parse.urlencode(params),
-                               timeout=self.opts['timeout'],
-                               useragent=self.opts['_useragent'])
+        for attempt in range(3):
+            if attempt:
+                time.sleep(10)
 
-        if res['code'] == "429":
-            time.sleep(10)
-            return self.queryEmail(email)
+            if self.checkForStop():
+                return None
+
+            res = self.sf.fetchUrl("https://leak-lookup.com/api/search",
+                                   postData=urllib.parse.urlencode(params),
+                                   timeout=self.opts['timeout'],
+                                   useragent=self.opts['_useragent'])
+
+            if res['code'] != "429":
+                break
+        else:
+            self.error("You are being rate-limited by Leak-Lookup.com")
+            self.errorState = True
+            return None
 
         if res['content'] is None:
             self.debug('No response from Leak-Lookup.com')

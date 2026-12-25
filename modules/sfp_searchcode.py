@@ -70,6 +70,8 @@ class sfp_searchcode(SpiderFootPlugin):
             'LINKED_URL_INTERNAL',
             'PUBLIC_CODE_REPO',
             'RAW_RIR_DATA',
+            'INTERNET_NAME',
+            'INTERNET_NAME_UNRESOLVED',
         ]
 
     def query(self, qry, page=1, per_page=100):

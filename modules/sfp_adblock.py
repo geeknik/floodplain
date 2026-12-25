@@ -82,7 +82,7 @@ class sfp_adblock(SpiderFootPlugin):
         if not blocklist_url:
             return None
 
-        blocklist = self.sf.cacheGet(f"adblock_{blocklist_url}", 24)
+        blocklist = self.sf.cacheGet(f"adblock_{blocklist_url}", self.opts.get('cacheperiod', 24))
 
         if blocklist is not None:
             return self.setBlocklistRules(blocklist)

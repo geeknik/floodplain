@@ -99,7 +99,7 @@ class sfp_duckduckgo(SpiderFootPlugin):
             self.error(f"Error processing JSON response from DuckDuckGo: {e}")
             return
 
-        if not ret['Heading']:
+        if not ret.get('Heading'):
             self.debug(f"No DuckDuckGo information for {eventData}")
             return
 

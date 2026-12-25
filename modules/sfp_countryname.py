@@ -97,17 +97,12 @@ class sfp_countryname(SpiderFootPlugin):
         if not isinstance(srcDomain, str):
             return None
 
-        # Split domain into parts by '.'
-        # Country TLDs are reserved
-        domainParts = srcDomain.split(".")
+        tld = srcDomain.rstrip('.').split('.')[-1]
 
-        # Search for country TLD in the domain parts - reversed
-        for part in domainParts[::-1]:
-            country_name = SpiderFootHelpers.countryNameFromTld(part)
-            if country_name:
-                return country_name
+        if not self.opts['noncountrytld'] and tld.upper() not in SpiderFootHelpers.countryCodes():
+            return None
 
-        return None
+        return SpiderFootHelpers.countryNameFromTld(tld)
 
     def detectCountryFromIBAN(self, srcIBAN: str) -> str:
         """Detect name of country from IBAN.

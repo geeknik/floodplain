@@ -96,6 +96,8 @@ class sfp_seon(SpiderFootPlugin):
             "TOR_EXIT_NODE",
             "VPN_HOST",
             "PROXY_HOST",
+            "PHYSICAL_COORDINATES",
+            "EMAILADDR_DISPOSABLE",
         ]
 
     def query(self, qry, eventName):
@@ -130,7 +132,11 @@ class sfp_seon(SpiderFootPlugin):
             self.error("API Endpoint not found")
             return None
 
-        return json.loads(res['content'])
+        try:
+            return json.loads(res['content'])
+        except Exception as e:
+            self.error(f"Error processing JSON response from seon.io: {e}")
+            return None
 
     # Handle events sent to this module
     def handleEvent(self, event):

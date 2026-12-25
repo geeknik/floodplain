@@ -82,7 +82,8 @@ class sfp_flickr(SpiderFootPlugin):
     # What events this module produces
     def producedEvents(self):
         return ["EMAILADDR", "EMAILADDR_GENERIC", "INTERNET_NAME",
-                "DOMAIN_NAME", "LINKED_URL_INTERNAL"]
+                "DOMAIN_NAME", "LINKED_URL_INTERNAL",
+                "INTERNET_NAME_UNRESOLVED"]
 
     # Retrieve API key
     def retrieveApiKey(self):

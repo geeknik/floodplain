@@ -1,9 +1,11 @@
+import json
 import pytest
 import unittest
 
 from modules.sfp_whatcms import sfp_whatcms
 from sflib import SpiderFoot
 from floodplain import SpiderFootEvent, SpiderFootTarget
+from test.unit.module_runner import response
 
 
 @pytest.mark.usefixtures
@@ -71,3 +73,11 @@ class TestModuleWhatCMS(unittest.TestCase):
 
         self.assertIsNone(result)
         self.assertTrue(module.errorState)
+
+    def test_site_without_a_known_cms_does_not_stop_the_module(self):
+        for code in (111, 201):
+            with self.subTest(code=code):
+                module = sfp_whatcms()
+                module.setup(SpiderFoot(self.default_options), dict())
+                self.assertIsNone(module.parseApiResponse(response(json.dumps({'result': {'code': code}}))))
+                self.assertFalse(module.errorState)

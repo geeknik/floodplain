@@ -4,6 +4,7 @@ import unittest
 from modules.sfp_spur import sfp_spur
 from sflib import SpiderFoot
 from floodplain import SpiderFootEvent, SpiderFootTarget
+from test.unit.module_runner import ModuleRun, response
 
 
 @pytest.mark.usefixtures
@@ -47,3 +48,11 @@ class TestModuleSpur(unittest.TestCase):
 
         self.assertIsNone(result)
         self.assertTrue(module.errorState)
+
+    def test_address_without_vpn_details(self):
+        run = ModuleRun('sfp_spur', self.default_options, response('{"as": {"organization": "Example"}}'), api_key='key')
+        self.assertEqual(run.send('IP_ADDRESS', '192.0.2.1').found('COMPANY_NAME'), ['Example'])
+
+    def test_location_without_details(self):
+        run = ModuleRun('sfp_spur', self.default_options, response('{"geoLite": {"asn": 1}, "vpnOperators": {"exists": true}}'), api_key='key')
+        self.assertEqual(run.send('IP_ADDRESS', '192.0.2.1').found('GEOINFO'), [])

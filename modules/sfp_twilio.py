@@ -140,7 +140,11 @@ class sfp_twilio(SpiderFootPlugin):
         if content is None:
             return
 
-        data = json.loads(content)
+        try:
+            data = json.loads(content)
+        except Exception as e:
+            self.error(f"Error processing JSON response from Twilio: {e}")
+            return
 
         evt = SpiderFootEvent("RAW_RIR_DATA", str(data), self.__name__, event)
         self.notifyListeners(evt)

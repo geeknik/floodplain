@@ -97,7 +97,7 @@ class sfp_vxvault(SpiderFootPlugin):
         return False
 
     def retrieveBlacklist(self):
-        blacklist = self.sf.cacheGet('vxvault', 24)
+        blacklist = self.sf.cacheGet('vxvault', self.opts.get('cacheperiod', 24))
 
         if blacklist is not None:
             return self.parseBlacklist(blacklist)

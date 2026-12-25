@@ -82,14 +82,14 @@ class sfp_phishtank(SpiderFootPlugin):
         for item in blacklist:
             if not item:
                 continue
-            if target.lower() in item[1]:
+            if target.lower() == item[1]:
                 self.debug(f"Host name {target} found in phishtank.com blacklist.")
                 return item[0]
 
         return None
 
     def retrieveBlacklist(self):
-        blacklist = self.sf.cacheGet('phishtank', 24)
+        blacklist = self.sf.cacheGet('phishtank', self.opts.get('cacheperiod', 24))
 
         if blacklist is not None:
             return self.parseBlacklist(blacklist)
@@ -133,12 +133,11 @@ class sfp_phishtank(SpiderFootPlugin):
                 continue
             if line.startswith('#'):
                 continue
-            phish_id = line.strip().split(",")[0]
-            url = str(line.strip().split(",")[1]).lower()
+            phish_id, _, url = line.strip().lower().partition(",")
             # Note: URL parsing and validation with sf.validHost() is too slow to use here
             if len(url.split("/")) < 3:
                 continue
-            host = url.split("/")[2]
+            host = url.split("/")[2].split(":")[0]
             if not host:
                 continue
             if "." not in host:

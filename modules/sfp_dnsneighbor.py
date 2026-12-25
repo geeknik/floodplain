@@ -109,8 +109,14 @@ class sfp_dnsneighbor(SpiderFootPlugin):
             else:
                 affil = True
                 for a in addrs:
-                    if self.getTarget().matches(a):
-                        affil = False
+                    if not self.getTarget().matches(a):
+                        continue
+                    # Anyone can point the reverse DNS of their own address at the target
+                    if self.opts['validatereverse'] and not self.sf.validateIP(a, sip):
+                        self.debug(f"Host {a} does not resolve back to {sip}")
+                        continue
+                    affil = False
+                    break
 
             # Generate the event for the look-aside IP, but don't let it re-trigger
             # this module by adding it to self.events first.

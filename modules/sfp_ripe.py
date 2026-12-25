@@ -114,12 +114,11 @@ class sfp_ripe(SpiderFootPlugin):
             return None
 
         try:
-            j = json.loads(res['content'])
+            prefix = json.loads(res['content'])["data"].get("prefix")
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
             return None
 
-        prefix = j["data"].get("prefix")
         if prefix is None:
             self.debug("Could not identify network prefix.")
             return None

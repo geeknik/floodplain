@@ -77,40 +77,63 @@ class sfp_greynoise_community(SpiderFootPlugin):
 
     # What events is this module interested in for input
     def watchedEvents(self):
-        return ["IP_ADDRESS", "AFFILIATE_IPADDR", "NETBLOCK_MEMBER", "NETBLOCK_OWNER"]
+        return ["IP_ADDRESS", "AFFILIATE_IPADDR"]
 
     # What events this module produces
     def producedEvents(self):
         return [
             "MALICIOUS_IPADDR",
+            "MALICIOUS_AFFILIATE_IPADDR",
             "COMPANY_NAME",
             "RAW_RIR_DATA",
         ]
 
-    def queryIP(self, qry, qry_type):
-        gn_community_url = "https://api.greynoise.io/v3/community/"
+    def queryIP(self, qry):
+        self.debug(f"Querying GreyNoise Community API for IP: {qry}")
+        response = self.sf.fetchUrl(
+            "https://api.greynoise.io/v3/community/" + qry,
+            timeout=self.opts["_fetchtimeout"],
+            useragent="greynoise-spiderfoot-community-v1.2.0",
+            headers={"key": self.opts["api_key"]},
+        )
 
-        headers = {"key": self.opts["api_key"]}
-        res = {}
-        if qry_type == "ip":
-            self.debug(f"Querying GreyNoise Community API for IP: {qry}")
-            ip_res = {}
-            ip_response = self.sf.fetchUrl(
-                gn_community_url + qry,
-                timeout=self.opts["_fetchtimeout"],
-                useragent="greynoise-spiderfoot-community-v1.2.0",
-                headers=headers,
-            )
-            if ip_response["code"] == "200":
-                ip_res = json.loads(ip_response["content"])
-                res = ip_res
-
-        if not res:
+        if response["code"] in ["401", "403", "429"]:
             self.error("Greynoise API key seems to have been rejected or you have exceeded usage limits.")
             self.errorState = True
             return None
 
-        return res
+        if response["code"] == "404":
+            self.debug(f"GreyNoise has not observed {qry}")
+            return None
+
+        if response["code"] != "200" or not response["content"]:
+            self.error(f"Unexpected reply from GreyNoise for {qry}: HTTP status {response['code']}")
+            return None
+
+        try:
+            return json.loads(response["content"])
+        except Exception as e:
+            self.error(f"Error processing JSON response from GreyNoise: {e}")
+            return None
+
+    def isFreshEnough(self, last_seen):
+        """Check a record against the configured age limit.
+
+        Args:
+            last_seen (str): date on which GreyNoise last saw the IP address
+
+        Returns:
+            bool: record is recent enough
+        """
+        if self.opts["age_limit_days"] <= 0:
+            return True
+
+        try:
+            seen = datetime.strptime(last_seen, "%Y-%m-%d")
+        except (TypeError, ValueError):
+            return False
+
+        return time.mktime(seen.timetuple()) >= time.time() - 86400 * self.opts["age_limit_days"]
 
     # Handle events sent to this module
     def handleEvent(self, event):
@@ -136,12 +159,10 @@ class sfp_greynoise_community(SpiderFootPlugin):
 
         if eventName == "IP_ADDRESS":
             evtType = "MALICIOUS_IPADDR"
-            qryType = "ip"
         if eventName == "AFFILIATE_IPADDR":
             evtType = "MALICIOUS_AFFILIATE_IPADDR"
-            qryType = "ip"
 
-        ret = self.queryIP(eventData, qryType)
+        ret = self.queryIP(eventData)
 
         if not ret:
             return
@@ -151,11 +172,7 @@ class sfp_greynoise_community(SpiderFootPlugin):
 
         if "noise" in ret:
             if ret.get("noise"):
-                lastseen = ret.get("last_seen", "1970-01-01")
-                lastseen_dt = datetime.strptime(lastseen, "%Y-%m-%d")
-                lastseen_ts = int(time.mktime(lastseen_dt.timetuple()))
-                age_limit_ts = int(time.time()) - (86400 * self.opts["age_limit_days"])
-                if self.opts["age_limit_days"] > 0 and lastseen_ts < age_limit_ts:
+                if not self.isFreshEnough(ret.get("last_seen")):
                     self.debug("Record found but too old, skipping.")
                     return
                 e = SpiderFootEvent("RAW_RIR_DATA", str(ret), self.__name__, event)
@@ -173,7 +190,7 @@ class sfp_greynoise_community(SpiderFootPlugin):
                         + "]\n - Classification: "
                         + ret.get("classification")
                     )
-                    descr += "\n<SFURL>https://viz.greynoise.io/ip/" + ret.get("ip") + "</SFURL>"
+                    descr += "\n<SFURL>https://viz.greynoise.io/ip/" + eventData + "</SFURL>"
                     e = SpiderFootEvent(evtType, descr, self.__name__, event)
                     self.notifyListeners(e)
 

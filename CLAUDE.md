@@ -93,7 +93,7 @@ The scanner builds the module graph by matching `producedEvents`/`watchedEvents`
 38 pre-defined rules plus `template.yaml`. A rule has `id`, `version`, `meta`, `collections` (what to pull from scan results), optional `aggregation`/`analysis`, and `headline` (how to present a match). `correlations/README.md` is the authoritative reference. Rules run automatically after each scan and can also be run standalone with `sf.py -C <scanID>`.
 
 ### Tests (`test/`)
-- `test/unit/` — deterministic, network-free; mirrors source layout (`test/unit/floodplain/`, `test/unit/modules/` with one `test_sfp_*.py` per module). This is the suite that gates merges.
+- `test/unit/` — deterministic, network-free; mirrors source layout (`test/unit/floodplain/`, `test/unit/modules/` with one `test_sfp_*.py` per module). This is the suite that gates merges. To test a module against canned HTTP responses use `ModuleRun` from `test/unit/module_runner.py`. `test/unit/modules/test_failed_responses.py` runs every module against error and empty responses: an exception in `handleEvent()` disables a module for the rest of the scan. `test/unit/test_modules.py` requires that every reported event type is declared and every option is used.
 - `test/integration/` — heavier; `test/integration/modules/` hits live third-party services and is excluded from PR runs (most self-skip without API keys).
 - `test/acceptance/` — Robot Framework browser tests against a running web server on port 5001.
 - `test/conftest.py` — provides `default_options` / `web_default_options` / `cli_default_options` fixtures; tests use a separate `spiderfoot.test.db`.

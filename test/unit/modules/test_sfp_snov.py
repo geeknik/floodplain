@@ -4,6 +4,7 @@ import unittest
 from modules.sfp_snov import sfp_snov
 from sflib import SpiderFoot
 from floodplain import SpiderFootEvent, SpiderFootTarget
+from test.unit.module_runner import ModuleRun, response
 
 
 @pytest.mark.usefixtures
@@ -47,3 +48,12 @@ class TestModuleSnov(unittest.TestCase):
 
         self.assertIsNone(result)
         self.assertTrue(module.errorState)
+
+    def test_answer_without_addresses(self):
+        def answer(url):
+            return response('{"access_token": "token"}' if 'access_token?' in url else '{"success": true}')
+
+        run = ModuleRun('sfp_snov', self.default_options, answer, api_key_client_id='id', api_key_client_secret='secret')
+        run.send('DOMAIN_NAME', 'example.com')
+        self.assertEqual(run.found('EMAILADDR'), [])
+        self.assertEqual(len(run.urls), 2)

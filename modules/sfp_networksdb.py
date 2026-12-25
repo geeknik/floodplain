@@ -86,7 +86,8 @@ class sfp_networksdb(SpiderFootPlugin):
     # What events this module produces
     def producedEvents(self):
         return ["INTERNET_NAME", "IP_ADDRESS", "IPV6_ADDRESS", "NETBLOCK_MEMBER",
-                "CO_HOSTED_SITE", "GEOINFO", "RAW_RIR_DATA"]
+                "CO_HOSTED_SITE", "GEOINFO", "RAW_RIR_DATA",
+                "NETBLOCKV6_MEMBER", "DOMAIN_NAME"]
 
     # Query IP Address Info
     # https://networksdb.io/api/docs#ipinfo

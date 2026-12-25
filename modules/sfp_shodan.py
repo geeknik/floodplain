@@ -86,7 +86,8 @@ class sfp_shodan(SpiderFootPlugin):
                 'RAW_RIR_DATA', 'GEOINFO', 'IP_ADDRESS',
                 'VULNERABILITY_CVE_CRITICAL',
                 'VULNERABILITY_CVE_HIGH', 'VULNERABILITY_CVE_MEDIUM',
-                'VULNERABILITY_CVE_LOW', 'VULNERABILITY_GENERAL']
+                'VULNERABILITY_CVE_LOW', 'VULNERABILITY_GENERAL',
+                'SOFTWARE_USED', 'BGP_AS_MEMBER']
 
     def queryHost(self, qry):
         res = self.sf.fetchUrl(

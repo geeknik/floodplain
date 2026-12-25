@@ -108,7 +108,11 @@ class sfp_fraudguard(SpiderFootPlugin):
             "MALICIOUS_IPADDR",
             "MALICIOUS_AFFILIATE_IPADDR",
             "MALICIOUS_SUBNET",
-            "MALICIOUS_NETBLOCK"
+            "MALICIOUS_NETBLOCK",
+            "IP_ADDRESS",
+            "IPV6_ADDRESS",
+            "AFFILIATE_IPADDR",
+            "AFFILIATE_IPV6_ADDRESS",
         ]
 
     def query(self, qry):

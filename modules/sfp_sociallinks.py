@@ -80,7 +80,8 @@ class sfp_sociallinks(SpiderFootPlugin):
             "COMPANY_NAME",
             "PHONE_NUMBER",
             "ACCOUNT_EXTERNAL_OWNED",
-            "RAW_RIR_DATA"
+            "RAW_RIR_DATA",
+            "USERNAME",
         ]
 
     def query(self, queryString):
@@ -112,7 +113,11 @@ class sfp_sociallinks(SpiderFootPlugin):
 
         if res['content'] is None:
             return None
-        return json.loads(res['content'])
+        try:
+            return json.loads(res['content'])
+        except Exception as e:
+            self.error(f"Error processing JSON response from Social Links: {e}")
+            return None
 
     def queryTelegram(self, qry, eventName):
         if eventName == "PHONE_NUMBER":
@@ -201,14 +206,18 @@ class sfp_sociallinks(SpiderFootPlugin):
             if data is None:
                 failedModules += 1
             else:
-                resultSet = data[0].get('entities')[0].get('data')
+                entities = data[0].get('entities') if data and isinstance(data, list) else None
+                resultSet = entities[0].get('data') if entities else None
                 if resultSet:
-                    if resultSet.get('realname').get('_content'):
-                        humanNames.add(resultSet.get('realname').get('_content'))
-                    if resultSet.get('location').get('_content'):
-                        geoInfos.add(resultSet.get('location').get('_content'))
-                    if resultSet.get('profileurl').get('_content'):
-                        evt = SpiderFootEvent("SOCIAL_MEDIA", f"Flickr: <SFURL>{resultSet.get('profileurl').get('_content')}</SFURL>", self.__name__, event)
+                    realName, location, profileUrl = (
+                        (resultSet.get(field) or {}).get('_content') for field in ('realname', 'location', 'profileurl')
+                    )
+                    if realName:
+                        humanNames.add(realName)
+                    if location:
+                        geoInfos.add(location)
+                    if profileUrl:
+                        evt = SpiderFootEvent("SOCIAL_MEDIA", f"Flickr: <SFURL>{profileUrl}</SFURL>", self.__name__, event)
                         self.notifyListeners(evt)
 
                     evt = SpiderFootEvent('RAW_RIR_DATA', str(resultSet), self.__name__, event)
@@ -220,7 +229,7 @@ class sfp_sociallinks(SpiderFootPlugin):
             else:
                 resultSet = data.get('result')
                 if resultSet:
-                    resultSet = data.get('result')[0].get('nodeProfileData')
+                    resultSet = resultSet[0].get('nodeProfileData') or {}
                     if resultSet.get('name'):
                         humanNames.add(resultSet.get('name'))
                     if resultSet.get('skypeId'):
@@ -240,7 +249,7 @@ class sfp_sociallinks(SpiderFootPlugin):
             else:
                 resultSet = data.get('result')
                 if resultSet:
-                    resultSet = data.get('result')[0]
+                    resultSet = resultSet[0]
                     if resultSet.get('displayName'):
                         humanNames.add(resultSet.get('displayName'))
                     if resultSet.get('location'):
@@ -252,8 +261,9 @@ class sfp_sociallinks(SpiderFootPlugin):
                         evt = SpiderFootEvent("JOB_TITLE", resultSet.get('headline'), self.__name__, event)
                         self.notifyListeners(evt)
 
-                    evt = SpiderFootEvent("SOCIAL_MEDIA", f"LinkedIn: <SFURL>{resultSet.get('linkedInUrl')}</SFURL>", self.__name__, event)
-                    self.notifyListeners(evt)
+                    if resultSet.get('linkedInUrl'):
+                        evt = SpiderFootEvent("SOCIAL_MEDIA", f"LinkedIn: <SFURL>{resultSet.get('linkedInUrl')}</SFURL>", self.__name__, event)
+                        self.notifyListeners(evt)
 
                     evt = SpiderFootEvent('RAW_RIR_DATA', str(resultSet), self.__name__, event)
                     self.notifyListeners(evt)

@@ -4,6 +4,7 @@ import unittest
 from modules.sfp_securitytrails import sfp_securitytrails
 from sflib import SpiderFoot
 from floodplain import SpiderFootEvent, SpiderFootTarget
+from test.unit.module_runner import ModuleRun, response
 
 
 @pytest.mark.usefixtures
@@ -47,3 +48,19 @@ class TestModuleSecuritytrails(unittest.TestCase):
 
         self.assertIsNone(result)
         self.assertTrue(module.errorState)
+
+    def test_watches_only_events_it_can_search(self):
+        for event_type in sfp_securitytrails().watchedEvents():
+            with self.subTest(event_type=event_type):
+                run = ModuleRun('sfp_securitytrails', self.default_options, response('{}'), api_key='key')
+                self.assertEqual(len(run.send(event_type, 'data').urls), 1)
+
+    def test_hosts_are_reported_once(self):
+        reply = '{"records": [{"hostname": "www.example.org"}, {"hostname": "www.example.org"}]}'
+        run = ModuleRun('sfp_securitytrails', self.default_options, response(reply), api_key='key', verify=False)
+        self.assertEqual(run.send('IP_ADDRESS', '192.0.2.1').found('CO_HOSTED_SITE'), ['www.example.org'])
+
+    def test_first_page_with_few_records_is_kept(self):
+        reply = '{"record_count": 150, "records": [{"hostname": "www.example.org"}]}'
+        run = ModuleRun('sfp_securitytrails', self.default_options, response(reply), api_key='key', verify=False)
+        self.assertEqual(run.send('IP_ADDRESS', '192.0.2.1').found('CO_HOSTED_SITE'), ['www.example.org'])

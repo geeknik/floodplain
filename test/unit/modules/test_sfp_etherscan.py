@@ -4,6 +4,7 @@ import unittest
 from modules.sfp_etherscan import sfp_etherscan
 from sflib import SpiderFoot
 from floodplain import SpiderFootEvent, SpiderFootTarget
+from test.unit.module_runner import ModuleRun, response
 
 
 @pytest.mark.usefixtures
@@ -47,3 +48,23 @@ class TestModuleEtherscan(unittest.TestCase):
 
         self.assertIsNone(result)
         self.assertTrue(module.errorState)
+
+    ADDRESS = '0xde0b295669a9fd93d5f28d9ec85e40f4cb697bae'
+
+    def _run(self, reply):
+        return ModuleRun('sfp_etherscan', self.default_options, response(reply), api_key='key').send('ETHEREUM_ADDRESS', self.ADDRESS)
+
+    def test_balance_is_reported(self):
+        run = self._run('{"status":"1","message":"OK","result":"1500000000000000000"}')
+        self.assertEqual(run.found('ETHEREUM_BALANCE'), ['1.5 ETH'])
+        self.assertTrue(run.urls[0].startswith('https://api.etherscan.io/v2/api?chainid=1&'), run.urls)
+
+    def test_error_is_not_reported_as_a_balance(self):
+        run = self._run('{"status":"0","message":"NOTOK","result":"Max rate limit reached"}')
+        self.assertEqual(run.found(), [])
+        self.assertFalse(run.module.errorState)
+
+    def test_rejected_key_stops_the_module(self):
+        run = self._run('{"status":"0","message":"NOTOK","result":"Invalid API Key (#err2)"}')
+        self.assertEqual(run.found(), [])
+        self.assertTrue(run.module.errorState)

@@ -144,7 +144,7 @@ class sfp_hunter(SpiderFootPlugin):
 
         rescount = len(data['data'].get('emails', list()))
 
-        while rescount <= maxgoal:
+        while not self.checkForStop():
             for email in data['data'].get('emails', list()):
                 # Notify other modules of what you've found
                 em = email.get('value')
@@ -174,6 +174,10 @@ class sfp_hunter(SpiderFootPlugin):
             if "data" not in data:
                 return
 
-            rescount += len(data['data'].get('emails', list()))
+            found = len(data['data'].get('emails', list()))
+            if not found:
+                return
+
+            rescount += found
 
 # End of sfp_hunter class

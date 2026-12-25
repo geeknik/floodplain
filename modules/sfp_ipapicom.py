@@ -78,7 +78,8 @@ class sfp_ipapicom(SpiderFootPlugin):
     def producedEvents(self):
         return [
             "GEOINFO",
-            "RAW_RIR_DATA"
+            "RAW_RIR_DATA",
+            "PHYSICAL_COORDINATES",
         ]
 
     def query(self, qry):

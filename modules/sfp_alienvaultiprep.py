@@ -107,7 +107,7 @@ class sfp_alienvaultiprep(SpiderFootPlugin):
         return False
 
     def retrieveBlacklist(self):
-        blacklist = self.sf.cacheGet('alienvaultiprep', 24)
+        blacklist = self.sf.cacheGet('alienvaultiprep', self.opts.get('cacheperiod', 24))
 
         if blacklist is not None:
             return self.parseBlacklist(blacklist)

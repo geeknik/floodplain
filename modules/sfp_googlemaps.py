@@ -120,6 +120,12 @@ class sfp_googlemaps(SpiderFootPlugin):
             self.debug(f"No information found for {eventData}")
             return
 
+        try:
+            data = json.loads(res['content'])['results'][0]
+        except Exception as e:
+            self.debug(f"No location found in the response: {e}")
+            return
+
         evt = SpiderFootEvent(
             "RAW_RIR_DATA",
             res['content'],
@@ -128,22 +134,16 @@ class sfp_googlemaps(SpiderFootPlugin):
         )
         self.notifyListeners(evt)
 
-        try:
-            data = json.loads(res['content'])['results'][0]
-        except Exception as e:
-            self.debug(f"Error processing JSON response: {e}")
-            return
-
         if srcModuleName == "sfp_googlemaps":
             return
 
         geometry = data.get('geometry')
         if geometry:
-            location = data.get('location')
+            location = geometry.get('location')
             if location:
                 lat = location.get('lat')
                 lng = location.get('lng')
-                if lat and lng:
+                if lat is not None and lng is not None:
                     evt = SpiderFootEvent(
                         "PHYSICAL_COORDINATES",
                         f"{lat},{lng}",

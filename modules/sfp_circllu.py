@@ -208,14 +208,17 @@ class sfp_circllu(SpiderFootPlugin):
                     continue
 
                 age_limit_ts = int(time.time()) - (86400 * self.opts['age_limit_days'])
-                if self.opts['age_limit_days'] > 0 and rec['time_last'] < age_limit_ts:
+                if self.opts['age_limit_days'] > 0 and rec.get('time_last', 0) < age_limit_ts:
                     self.debug("Record found but too old, skipping.")
+                    continue
+
+                if not rec.get('rrname') or not rec.get('rdata'):
                     continue
 
                 cohosts = list()
                 if eventName == "IP_ADDRESS":
                     # Record could be pointing to our IP, or from our IP
-                    if rec['rrtype'] == "A" and rec['rdata'] == eventData:
+                    if rec.get('rrtype') == "A" and rec['rdata'] == eventData:
                         if not self.getTarget().matches(rec['rrname']):
                             # We found a co-host
                             cohosts.append(rec['rrname'])

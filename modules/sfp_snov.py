@@ -78,7 +78,8 @@ class sfp_snov(SpiderFootPlugin):
 
     # What events this module produces
     def producedEvents(self):
-        return ["EMAILADDR", "EMAILADDR_GENERIC"]
+        return ["EMAILADDR", "EMAILADDR_GENERIC",
+                "RAW_RIR_DATA"]
 
     # Get Authentication token from Snov.IO API
     def queryAccessToken(self):
@@ -196,7 +197,7 @@ class sfp_snov(SpiderFootPlugin):
             evt = SpiderFootEvent("RAW_RIR_DATA", str(data), self.__name__, event)
             self.notifyListeners(evt)
 
-            records = data.get('emails')
+            records = data.get('emails') or []
             lastId = data.get('lastId')
 
             if records:
@@ -219,7 +220,7 @@ class sfp_snov(SpiderFootPlugin):
                             self.notifyListeners(evt)
 
             # Determine whether another page of data exists
-            if len(records) < self.limit:
+            if len(records) < self.limit or lastId == currentLastId:
                 nextPageHasData = False
             currentLastId = lastId
 

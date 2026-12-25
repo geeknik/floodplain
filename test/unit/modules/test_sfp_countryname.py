@@ -4,6 +4,7 @@ import unittest
 from modules.sfp_countryname import sfp_countryname
 from sflib import SpiderFoot
 from floodplain import SpiderFootEvent, SpiderFootTarget
+from test.unit.module_runner import ModuleRun, response
 
 
 @pytest.mark.usefixtures
@@ -158,3 +159,13 @@ class TestModuleCountryName(unittest.TestCase):
         for data, expected in cases:
             with self.subTest(data=data):
                 self.assertEqual(sorted(module.detectCountryFromData(data)), expected)
+
+    def test_generic_tld_option(self):
+        for enabled, expected in ((True, ['United States']), (False, [])):
+            with self.subTest(enabled=enabled):
+                run = ModuleRun('sfp_countryname', self.default_options, response(None), noncountrytld=enabled)
+                self.assertEqual(run.send('DOMAIN_NAME', 'example.com').found('COUNTRY_NAME'), expected)
+
+    def test_country_tld_does_not_depend_on_the_generic_tld_option(self):
+        run = ModuleRun('sfp_countryname', self.default_options, response(None), noncountrytld=False)
+        self.assertEqual(run.send('DOMAIN_NAME', 'example.de').found('COUNTRY_NAME'), ['Germany'])

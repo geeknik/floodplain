@@ -90,7 +90,7 @@ class sfp_openphish(SpiderFootPlugin):
         return False
 
     def retrieveBlacklist(self):
-        blacklist = self.sf.cacheGet('openphish', 24)
+        blacklist = self.sf.cacheGet('openphish', self.opts.get('cacheperiod', 24))
 
         if blacklist is not None:
             return self.parseBlacklist(blacklist)

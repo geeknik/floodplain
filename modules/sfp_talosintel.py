@@ -110,7 +110,7 @@ class sfp_talosintel(SpiderFootPlugin):
         return False
 
     def retrieveBlacklist(self):
-        blacklist = self.sf.cacheGet('talosintel', 24)
+        blacklist = self.sf.cacheGet('talosintel', self.opts.get('cacheperiod', 24))
 
         if blacklist is not None:
             return self.parseBlacklist(blacklist)

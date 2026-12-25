@@ -162,11 +162,8 @@ class sfp_robtex(SpiderFootPlugin):
 
                 res = self.sf.fetchUrl("https://freeapi.robtex.com/ipquery/" + ip, timeout=self.opts['_fetchtimeout'])
 
-                if res['code'] == "200":
+                if res['code'] in ["200", "404"]:
                     break
-
-                if res['code'] == "404":
-                    continue
 
                 if res['code'] == "429":
                     # Back off a little further
@@ -174,10 +171,14 @@ class sfp_robtex(SpiderFootPlugin):
 
                 retry += 1
 
+            if res['code'] == "404":
+                self.debug(f"No results from robtex API for {ip}")
+                continue
+
             if res['content'] is None:
                 self.error("No reply from robtex API.")
                 self.errorState = True
-                continue
+                return
 
             try:
                 data = json.loads(res['content'])

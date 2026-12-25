@@ -4,6 +4,7 @@ import unittest
 from modules.sfp_sociallinks import sfp_sociallinks
 from sflib import SpiderFoot
 from floodplain import SpiderFootEvent, SpiderFootTarget
+from test.unit.module_runner import ModuleRun, response
 
 
 @pytest.mark.usefixtures
@@ -47,3 +48,12 @@ class TestModuleSociallinks(unittest.TestCase):
 
         self.assertIsNone(result)
         self.assertTrue(module.errorState)
+
+    def test_incomplete_profiles(self):
+        def answer(url):
+            if '/flickr/' in url:
+                return response('[{"entities": [{"data": {"location": {"_content": "Berlin"}}}]}]')
+            return response('{"result": [{}]}')
+
+        run = ModuleRun('sfp_sociallinks', self.default_options, answer, api_key='key')
+        self.assertEqual(run.send('EMAILADDR', 'bob@example.com').found('GEOINFO'), ['Berlin'])

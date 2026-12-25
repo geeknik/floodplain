@@ -1,9 +1,11 @@
+import json
 import pytest
 import unittest
 
 from modules.sfp_googlemaps import sfp_googlemaps
 from sflib import SpiderFoot
 from floodplain import SpiderFootEvent, SpiderFootTarget
+from test.unit.module_runner import ModuleRun, response
 
 
 @pytest.mark.usefixtures
@@ -47,3 +49,12 @@ class TestModuleGoogleMaps(unittest.TestCase):
 
         self.assertIsNone(result)
         self.assertTrue(module.errorState)
+
+    def test_coordinates_and_address_are_reported(self):
+        reply = {'status': 'OK', 'results': [{
+            'formatted_address': '1 Example Street', 'geometry': {'location': {'lat': 0, 'lng': -1.5}}
+        }]}
+        run = ModuleRun('sfp_googlemaps', self.default_options, response(json.dumps(reply)), api_key='key')
+        run.send('PHYSICAL_ADDRESS', 'example street')
+        self.assertEqual(run.found('PHYSICAL_COORDINATES'), ['0,-1.5'])
+        self.assertEqual(run.found('PHYSICAL_ADDRESS'), ['1 Example Street'])

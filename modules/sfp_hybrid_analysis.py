@@ -74,7 +74,8 @@ class sfp_hybrid_analysis(SpiderFootPlugin):
         return ["IP_ADDRESS", "DOMAIN_NAME"]
 
     def producedEvents(self):
-        return ["RAW_RIR_DATA", "INTERNET_NAME", "DOMAIN_NAME", "LINKED_URL_INTERNAL"]
+        return ["RAW_RIR_DATA", "INTERNET_NAME", "DOMAIN_NAME", "LINKED_URL_INTERNAL",
+                "INTERNET_NAME_UNRESOLVED"]
 
     def queryDomain(self, qry):
         """Query a domain

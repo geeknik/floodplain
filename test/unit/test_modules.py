@@ -1,6 +1,9 @@
 # test_modules.py
+import ast
+import inspect
 import os
 import pytest
+import re
 import unittest
 
 from sflib import SpiderFoot
@@ -161,6 +164,39 @@ class TestSpiderFootModuleLoading(unittest.TestCase):
 
             for produced_event in provides:
                 self.assertIn(produced_event, valid_events)
+
+    def test_reported_events_are_declared(self):
+        """Selecting modules by event type relies on producedEvents()."""
+        undeclared = []
+        for name, details in self.load_modules(SpiderFoot(self.default_options)).items():
+            for node in ast.walk(ast.parse(inspect.getsource(inspect.getmodule(type(details['object']))))):
+                if not isinstance(node, ast.Call) or getattr(node.func, 'id', None) != 'SpiderFootEvent' or not node.args:
+                    continue
+                values = [node.args[0].body, node.args[0].orelse] if isinstance(node.args[0], ast.IfExp) else [node.args[0]]
+                undeclared += [
+                    f"{name}:{node.lineno} {value.value}" for value in values
+                    if isinstance(value, ast.Constant) and value.value not in details['provides']
+                ]
+        self.assertEqual(undeclared, [])
+
+    def test_cache_period_option_is_used(self):
+        fixed = []
+        for name, details in self.load_modules(SpiderFoot(self.default_options)).items():
+            if 'cacheperiod' in details['opts']:
+                source = inspect.getsource(inspect.getmodule(type(details['object'])))
+                fixed += [f"{name}: {call}" for call in re.findall(r"cacheGet\([^,]*, *[0-9]+\)", source)]
+        self.assertEqual(fixed, [])
+
+    def test_options_are_used(self):
+        unused = []
+        for name, details in self.load_modules(SpiderFoot(self.default_options)).items():
+            source = inspect.getsource(inspect.getmodule(type(details['object'])))
+            unused += [
+                f"{name}: {option}" for option in details['opts']
+                if len(re.findall(rf"""['"]{re.escape(option)}['"]""", source)) < 3
+                and option != 'brave_api_key' and not option.startswith('_')
+            ]
+        self.assertEqual(unused, [])
 
     def test_each_module_option_has_a_description(self):
         sf = SpiderFoot(self.default_options)

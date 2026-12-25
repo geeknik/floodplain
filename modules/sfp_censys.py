@@ -105,7 +105,9 @@ class sfp_censys(SpiderFootPlugin):
             "NETBLOCK_MEMBER",
             "NETBLOCKV6_MEMBER",
             "GEOINFO",
-            "RAW_RIR_DATA"
+            "RAW_RIR_DATA",
+            "IP_ADDRESS",
+            "IPV6_ADDRESS",
         ]
 
     def queryHosts(self, qry):

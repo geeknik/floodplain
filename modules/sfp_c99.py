@@ -92,7 +92,8 @@ class sfp_c99(SpiderFootPlugin):
             "ACCOUNT_EXTERNAL_OWNED",
             "WEBSERVER_TECHNOLOGY",
             "PROVIDER_HOSTING",
-            "CO_HOSTED_SITE"
+            "CO_HOSTED_SITE",
+            "DOMAIN_NAME",
         ]
 
     def query(self, path, queryParam, queryData):

@@ -83,7 +83,8 @@ class sfp_dnscommonsrv(SpiderFootPlugin):
         return ['INTERNET_NAME', 'DOMAIN_NAME']
 
     def producedEvents(self):
-        return ["INTERNET_NAME", "AFFILIATE_INTERNET_NAME"]
+        return ["INTERNET_NAME", "AFFILIATE_INTERNET_NAME",
+                "DNS_SRV"]
 
     def handleEvent(self, event):
         eventName = event.eventType

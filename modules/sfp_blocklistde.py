@@ -111,7 +111,7 @@ class sfp_blocklistde(SpiderFootPlugin):
         return False
 
     def retrieveBlacklist(self):
-        blacklist = self.sf.cacheGet('blocklistde', 24)
+        blacklist = self.sf.cacheGet('blocklistde', self.opts.get('cacheperiod', 24))
 
         if blacklist is not None:
             return self.parseBlacklist(blacklist)

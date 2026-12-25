@@ -95,7 +95,8 @@ class sfp_mnemonic(SpiderFootPlugin):
             'INTERNAL_IP_ADDRESS',
             'CO_HOSTED_SITE',
             'INTERNET_NAME',
-            'DOMAIN_NAME'
+            'DOMAIN_NAME',
+            'INTERNET_NAME_UNRESOLVED',
         ]
 
     def query(self, qry, limit=500, offset=0):

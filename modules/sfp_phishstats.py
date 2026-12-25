@@ -95,6 +95,8 @@ class sfp_phishstats(SpiderFootPlugin):
             "MALICIOUS_NETBLOCK",
             "MALICIOUS_SUBNET",
             "RAW_RIR_DATA",
+            "IP_ADDRESS",
+            "AFFILIATE_IPADDR",
         ]
 
     API_URL = "https://api.phishstats.info/api/phishing"

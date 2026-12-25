@@ -99,6 +99,8 @@ class sfp_onyphe(SpiderFootPlugin):
             "INTERNET_NAME",
             "INTERNET_NAME_UNRESOLVED",
             "PHYSICAL_COORDINATES",
+            "CO_HOSTED_SITE",
+            "DOMAIN_NAME",
         ]
 
     def query(self, endpoint, ip, page=1):
@@ -120,7 +122,7 @@ class sfp_onyphe(SpiderFootPlugin):
             self.errorState = True
             return None
 
-        if res["code"] == 400:
+        if res["code"] == "400":
             self.error("Invalid request or API key on Onyphe")
             self.errorState = True
             return None
@@ -181,7 +183,7 @@ class sfp_onyphe(SpiderFootPlugin):
         evt = SpiderFootEvent("PHYSICAL_COORDINATES", location, self.__name__, event)
         self.notifyListeners(evt)
 
-    def emitDomainData(self, response, eventData, event):
+    def emitDomainData(self, response, eventData, event, sentData):
         domains = set()
         if response.get("domain") is not None and isinstance(
             response['domain'], list
@@ -194,6 +196,9 @@ class sfp_onyphe(SpiderFootPlugin):
         ):
             for subDomain in response["subdomains"]:
                 domains.add(subDomain)
+
+        domains -= sentData
+        sentData |= domains
 
         for domain in domains:
             if self.getTarget().matches(domain):
@@ -293,27 +298,20 @@ class sfp_onyphe(SpiderFootPlugin):
                     )
                     self.info("Found GeoIP for " + eventData + ": " + location)
 
-                    if location in sentData:
-                        self.debug(f"Skipping {location}, already sent")
-                        continue
-
-                    sentData.add(location)
-
-                    evt = SpiderFootEvent("GEOINFO", location, self.__name__, event)
-                    self.notifyListeners(evt)
+                    if location and location not in sentData:
+                        sentData.add(location)
+                        evt = SpiderFootEvent("GEOINFO", location, self.__name__, event)
+                        self.notifyListeners(evt)
 
                     coordinates = result.get("location")
-                    if coordinates is None:
-                        continue
+                    if coordinates and coordinates not in sentData:
+                        sentData.add(coordinates)
+                        self.emitLocationEvent(coordinates, eventData, event)
 
-                    if coordinates in sentData:
-                        self.debug(f"Skipping {coordinates}, already sent")
-                        continue
-                    sentData.add(coordinates)
+                    self.emitDomainData(result, eventData, event, sentData)
 
-                    self.emitLocationEvent(coordinates, eventData, event)
-
-                    self.emitDomainData(result, eventData, event)
+        if self.errorState:
+            return
 
         pastriesDataArr = self.query("pastries", eventData)
 
@@ -344,6 +342,9 @@ class sfp_onyphe(SpiderFootPlugin):
                         "LEAKSITE_CONTENT", pastry, self.__name__, event
                     )
                     self.notifyListeners(evt)
+
+        if self.errorState:
+            return
 
         threatListDataArr = self.query("threatlist", eventData)
 
@@ -378,6 +379,9 @@ class sfp_onyphe(SpiderFootPlugin):
                         event,
                     )
                     self.notifyListeners(evt)
+
+        if self.errorState:
+            return
 
         vulnerabilityDataArr = self.query("vulnscan", eventData)
 

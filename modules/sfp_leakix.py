@@ -79,7 +79,8 @@ class sfp_leakix(SpiderFootPlugin):
     def producedEvents(self):
         return ["RAW_RIR_DATA", "GEOINFO", "TCP_PORT_OPEN",
                 "OPERATING_SYSTEM", "SOFTWARE_USED", "WEBSERVER_BANNER",
-                "LEAKSITE_CONTENT", "INTERNET_NAME"]
+                "LEAKSITE_CONTENT", "INTERNET_NAME",
+                "IP_ADDRESS", "INTERNET_NAME_UNRESOLVED"]
 
     # Query host
     # https://leakix.net/api-documentation

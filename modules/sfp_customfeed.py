@@ -11,19 +11,10 @@
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
+import ipaddress
 import re
 
-from netaddr import IPAddress, IPNetwork
-
 from floodplain import SpiderFootEvent, SpiderFootPlugin
-
-malchecks = {
-    'Custom Threat Data': {
-        'id': '_customfeed',
-        'checks': ['ip', 'netblock', 'asn', 'domain'],
-        'regex': '^{0}$'
-    }
-}
 
 
 class sfp_customfeed(SpiderFootPlugin):
@@ -40,6 +31,8 @@ class sfp_customfeed(SpiderFootPlugin):
     opts = {
         'checkaffiliates': True,
         'checkcohosts': True,
+        'checknetblocks': True,
+        'checksubnets': True,
         'url': "",
         'cacheperiod': 0
     }
@@ -49,6 +42,8 @@ class sfp_customfeed(SpiderFootPlugin):
         'url': "The URL where the feed can be found. Exact matching is performed so the format must be a single line per host, ASN, domain, IP or netblock.",
         'checkaffiliates': "Apply checks to affiliates?",
         'checkcohosts': "Apply checks to sites found to be co-hosted on the target's IP?",
+        'checknetblocks': "Report if any malicious IPs are found within owned netblocks?",
+        'checksubnets': "Check if any malicious IPs are found within the same subnet of the target?",
         'cacheperiod': "Maximum age of data in hours before re-downloading. 0 to always download."
     }
 
@@ -56,11 +51,30 @@ class sfp_customfeed(SpiderFootPlugin):
     # or you run the risk of data persisting between scan runs.
 
     results = None
+    feed = None
     errorState = False
+
+    # Reported event type for each watched event type
+    EVENTS = {
+        'INTERNET_NAME': 'MALICIOUS_INTERNET_NAME',
+        'AFFILIATE_INTERNET_NAME': 'MALICIOUS_AFFILIATE_INTERNET_NAME',
+        'CO_HOSTED_SITE': 'MALICIOUS_COHOST',
+        'IP_ADDRESS': 'MALICIOUS_IPADDR',
+        'IPV6_ADDRESS': 'MALICIOUS_IPADDR',
+        'AFFILIATE_IPADDR': 'MALICIOUS_AFFILIATE_IPADDR',
+        'AFFILIATE_IPV6_ADDRESS': 'MALICIOUS_AFFILIATE_IPADDR',
+        'NETBLOCK_OWNER': 'MALICIOUS_NETBLOCK',
+        'NETBLOCKV6_OWNER': 'MALICIOUS_NETBLOCK',
+        'NETBLOCK_MEMBER': 'MALICIOUS_SUBNET',
+        'NETBLOCKV6_MEMBER': 'MALICIOUS_SUBNET',
+        'BGP_AS_OWNER': 'MALICIOUS_ASN',
+        'BGP_AS_MEMBER': 'MALICIOUS_ASN',
+    }
 
     def setup(self, sfc, userOpts=dict()):
         self.sf = sfc
         self.results = self.tempStorage()
+        self.feed = None
         self.errorState = False
 
         # Clear / reset any other class member variables here
@@ -70,113 +84,113 @@ class sfp_customfeed(SpiderFootPlugin):
             self.opts[opt] = userOpts[opt]
 
     # What events is this module interested in for input
-    # * = be notified about all events.
     def watchedEvents(self):
-        return ["INTERNET_NAME", "IP_ADDRESS", "AFFILIATE_INTERNET_NAME",
-                "AFFILIATE_IPADDR", "CO_HOSTED_SITE"]
+        return list(self.EVENTS)
 
     # What events this module produces
     # This is to support the end user in selecting modules based on events
     # produced.
     def producedEvents(self):
-        return ["MALICIOUS_IPADDR", "MALICIOUS_INTERNET_NAME",
-                "MALICIOUS_AFFILIATE_IPADDR", "MALICIOUS_AFFILIATE_INTERNET_NAME",
-                "MALICIOUS_COHOST"]
+        return sorted(set(self.EVENTS.values()))
 
-    # Look up 'list' type resources
-    def resourceList(self, replaceme_id, target, targetType):
-        targetDom = ''
-        # Get the base domain if we're supplied a domain
-        if targetType == "domain":
-            targetDom = self.sf.hostDomain(target, self.opts['_internettlds'])
-            if not targetDom:
-                return None
+    def retrieveFeed(self):
+        """Get the feed from the cache or download it.
 
-        for check in list(malchecks.keys()):
-            cid = malchecks[check]['id']
-            url = self.opts['url']
-            if replaceme_id == cid:
-                data = dict()
-                data['content'] = self.sf.cacheGet("sfmal_" + cid, self.opts.get('cacheperiod', 0))
-                if data['content'] is None:
-                    data = self.sf.fetchUrl(url, timeout=self.opts['_fetchtimeout'], useragent=self.opts['_useragent'])
-                    if data['content'] is None:
-                        self.error("Unable to fetch " + url)
-                        return None
-                    self.sf.cachePut("sfmal_" + cid, data['content'])
+        Returns:
+            str: feed, or None if it could not be downloaded
+        """
+        url = self.opts['url']
+        hours = int(self.opts['cacheperiod'])
+        label = f"customfeed_{url}"
 
-                # If we're looking at netblocks
-                if targetType == "netblock":
-                    iplist = list()
-                    # Get the regex, replace {0} with an IP address matcher to
-                    # build a list of IP.
-                    # Cycle through each IP and check if it's in the netblock.
-                    if 'regex' in malchecks[check]:
-                        rx = malchecks[check]['regex'].replace("{0}", r"(\d+\.\d+\.\d+\.\d+)")
-                        pat = re.compile(rx, re.IGNORECASE)
-                        self.debug("New regex for " + check + ": " + rx)
-                        for line in data['content'].split('\n'):
-                            grp = re.findall(pat, line)
-                            if len(grp) > 0:
-                                # self.debug("Adding " + grp[0] + " to list.")
-                                iplist.append(grp[0])
-                    else:
-                        iplist = data['content'].split('\n')
+        # cacheGet() takes 0 hours to mean that cached data never expires
+        content = self.sf.cacheGet(label, hours) if hours > 0 else None
+        if content is not None:
+            return content
 
-                    for ip in iplist:
-                        if len(ip) < 8 or ip.startswith("#"):
-                            continue
-                        ip = ip.strip()
+        res = self.sf.fetchUrl(url, timeout=self.opts['_fetchtimeout'], useragent=self.opts['_useragent'])
 
-                        try:
-                            if IPAddress(ip) in IPNetwork(target):
-                                self.debug(f"{ip} found within netblock/subnet {target} in {check}")
-                                return url
-                        except Exception as e:
-                            self.debug(f"Error encountered parsing: {e}")
-                            continue
+        if res['code'] != "200" or not res['content']:
+            self.error(f"Unable to fetch {url}")
+            return None
 
-                    return None
+        if hours > 0:
+            self.sf.cachePut(label, res['content'])
 
-                # If we're looking at hostnames/domains/IPs
-                if 'regex' not in malchecks[check]:
-                    for line in data['content'].split('\n'):
-                        if line == target or (targetType == "domain" and line == targetDom):
-                            self.debug(target + "/" + targetDom + " found in " + check + " list.")
-                            return url
-                else:
-                    # Check for the domain and the hostname
-                    try:
-                        rxDom = str(malchecks[check]['regex']).format(targetDom)
-                        rxTgt = str(malchecks[check]['regex']).format(target)
-                        for line in data['content'].split('\n'):
-                            if (targetType == "domain" and re.match(rxDom, line, re.IGNORECASE)) or \
-                                    re.match(rxTgt, line, re.IGNORECASE):
-                                self.debug(target + "/" + targetDom + " found in " + check + " list.")
-                                return url
-                    except Exception as e:
-                        self.debug("Error encountered parsing 2: " + str(e))
-                        continue
+        return res['content']
 
-        return None
+    def parseFeed(self, content):
+        """Parse a feed with one host, domain, IP address, netblock or ASN per line.
 
-    def lookupItem(self, resourceId, itemType, target):
-        for check in list(malchecks.keys()):
-            cid = malchecks[check]['id']
-            if cid == resourceId and itemType in malchecks[check]['checks']:
-                self.debug("Checking maliciousness of " + target + " ("
-                           + itemType + ") with: " + cid)
-                return self.resourceList(cid, target, itemType)
+        Args:
+            content (str): feed
 
-        return None
+        Returns:
+            tuple: set of host names and ASNs, and the listed networks as
+                   {(IP version, prefix length): set of network addresses}
+        """
+        names = set()
+        networks = {}
+
+        for line in content.splitlines():
+            entry = line.strip().lower()
+            if not entry or entry.startswith('#'):
+                continue
+            try:
+                network = ipaddress.ip_network(entry, strict=False)
+            except ValueError:
+                names.add(entry)
+            else:
+                networks.setdefault((network.version, network.prefixlen), set()).add(int(network.network_address))
+
+        return names, networks
+
+    def listed(self, eventName, eventData):
+        """Check whether the feed lists something.
+
+        Args:
+            eventName (str): event type
+            eventData (str): host name, IP address, netblock or ASN
+
+        Returns:
+            bool: listed
+        """
+        names, networks = self.feed
+
+        if eventName.startswith('BGP_AS_'):
+            asn = re.sub(r'^as', '', eventData.strip().lower())
+            return asn in names or f"as{asn}" in names
+
+        if eventName in ('INTERNET_NAME', 'AFFILIATE_INTERNET_NAME', 'CO_HOSTED_SITE'):
+            host = eventData.lower()
+            return host in names or self.sf.hostDomain(host, self.opts['_internettlds']) in names
+
+        try:
+            network = ipaddress.ip_network(eventData, strict=False)
+        except ValueError:
+            self.debug(f"Invalid IP address or netblock: {eventData}")
+            return False
+
+        first, last = int(network.network_address), int(network.broadcast_address)
+        for (version, prefixlen), addresses in networks.items():
+            if version != network.version:
+                continue
+            # A listed network that contains this one
+            shift = network.max_prefixlen - prefixlen
+            if first >> shift << shift in addresses and prefixlen <= network.prefixlen:
+                return True
+            # A listed address or network within this one
+            if prefixlen > network.prefixlen and any(first <= address <= last for address in addresses):
+                return True
+
+        return False
 
     # Handle events sent to this module
     def handleEvent(self, event):
         eventName = event.eventType
-        srcModuleName = event.module
         eventData = event.data
 
-        self.debug(f"Received event, {eventName}, from {srcModuleName}")
+        self.debug(f"Received event, {eventName}, from {event.module}")
 
         if self.errorState:
             return
@@ -186,62 +200,34 @@ class sfp_customfeed(SpiderFootPlugin):
             self.errorState = True
             return
 
+        if eventName not in self.EVENTS:
+            return
+
         if eventData in self.results:
             self.debug(f"Skipping {eventData}, already checked.")
             return
 
         self.results[eventData] = True
 
-        if eventName == 'CO_HOSTED_SITE' and not self.opts.get('checkcohosts', False):
+        if eventName == 'CO_HOSTED_SITE' and not self.opts['checkcohosts']:
             return
-        if eventName == 'AFFILIATE_IPADDR' \
-                and not self.opts.get('checkaffiliates', False):
+        if eventName.startswith('AFFILIATE_') and not self.opts['checkaffiliates']:
             return
-        if eventName == 'NETBLOCK_OWNER' and not self.opts.get('checknetblocks', False):
+        if eventName in ('NETBLOCK_OWNER', 'NETBLOCKV6_OWNER') and not self.opts['checknetblocks']:
             return
-        if eventName == 'NETBLOCK_MEMBER' and not self.opts.get('checksubnets', False):
+        if eventName in ('NETBLOCK_MEMBER', 'NETBLOCKV6_MEMBER') and not self.opts['checksubnets']:
             return
 
-        for check in list(malchecks.keys()):
-            cid = malchecks[check]['id']
-
-            if eventName in ['IP_ADDRESS', 'AFFILIATE_IPADDR']:
-                typeId = 'ip'
-                if eventName == 'IP_ADDRESS':
-                    evtType = 'MALICIOUS_IPADDR'
-                else:
-                    evtType = 'MALICIOUS_AFFILIATE_IPADDR'
-
-            if eventName in ['BGP_AS_OWNER', 'BGP_AS_MEMBER']:
-                typeId = 'asn'
-                evtType = 'MALICIOUS_ASN'
-
-            if eventName in ['INTERNET_NAME', 'CO_HOSTED_SITE',
-                             'AFFILIATE_INTERNET_NAME', ]:
-                typeId = 'domain'
-                if eventName == "INTERNET_NAME":
-                    evtType = "MALICIOUS_INTERNET_NAME"
-                if eventName == 'AFFILIATE_INTERNET_NAME':
-                    evtType = 'MALICIOUS_AFFILIATE_INTERNET_NAME'
-                if eventName == 'CO_HOSTED_SITE':
-                    evtType = 'MALICIOUS_COHOST'
-
-            if eventName == 'NETBLOCK_OWNER':
-                typeId = 'netblock'
-                evtType = 'MALICIOUS_NETBLOCK'
-            if eventName == 'NETBLOCK_MEMBER':
-                typeId = 'netblock'
-                evtType = 'MALICIOUS_SUBNET'
-
-            url = self.lookupItem(cid, typeId, eventData)
-
-            if self.checkForStop():
+        if self.feed is None:
+            content = self.retrieveFeed()
+            if content is None:
+                self.errorState = True
                 return
+            self.feed = self.parseFeed(content)
 
-            # Notify other modules of what you've found
-            if url is not None:
-                text = f"{check} [{eventData}]\n<SFURL>{url}</SFURL>"
-                evt = SpiderFootEvent(evtType, text, self.__name__, event)
-                self.notifyListeners(evt)
+        if self.listed(eventName, eventData):
+            text = f"Custom Threat Data [{eventData}]\n<SFURL>{self.opts['url']}</SFURL>"
+            evt = SpiderFootEvent(self.EVENTS[eventName], text, self.__name__, event)
+            self.notifyListeners(evt)
 
 # End of sfp_customfeed class

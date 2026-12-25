@@ -32,7 +32,6 @@ class sfp_dnsresolve(SpiderFootPlugin):
     # Default options
     opts = {
         'validatereverse': True,
-        'skipcommononwildcard': True,
         'netblocklookup': True,
         'maxnetblock': 24,
         'maxv6netblock': 120,
@@ -42,7 +41,6 @@ class sfp_dnsresolve(SpiderFootPlugin):
 
     # Option descriptions
     optdescs = {
-        'skipcommononwildcard': "If wildcard DNS is detected, only attempt to look up the first common sub-domain from the common sub-domain list.",
         'validatereverse': "Validate that reverse-resolved hostnames still resolve back to that IP before considering them as aliases of your target.",
         'netblocklookup': "Look up all IPs on netblocks deemed to be owned by your target for possible hosts on the same target subdomain/domain?",
         'maxnetblock': "Maximum owned IPv4 netblock size to look up all IPs within (CIDR value, 24 = /24, 16 = /16, etc.)",

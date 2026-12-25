@@ -3,6 +3,60 @@
 Versions follow SemVer. Before `1.0.0`, a minor version bump may contain
 breaking changes.
 
+## Unreleased
+
+### Security
+
+- `sfp_dnsneighbor` ignored "Validate that reverse-resolved hostnames still
+  resolve back to that IP". Anyone could point the reverse DNS of a nearby
+  address at your target and have that address scanned as part of it. Such
+  addresses are now reported as affiliates.
+
+### Added
+
+- `sfp_customfeed` checks netblocks, AS numbers and IPv6 addresses, as its
+  description promised, and matches addresses inside listed netblocks.
+
+### Changed
+
+- Removed options that never had any effect: the netblock and subnet options of
+  `sfp_intelx`, and "skip common on wildcard" of `sfp_dnsresolve`.
+- `sfp_greynoise_community` and `sfp_securitytrails` no longer accept netblocks,
+  which they could not look up.
+
+### Fixed
+
+- Strict mode (`sf.py -x -t ...`) printed no results.
+- `sfp_robtex` never finished when Robtex had no record of an address,
+  `sfp_hunter` when Hunter returned fewer addresses than announced, and
+  `sfp_citadel` while Leak-Lookup limited the request rate.
+- An ordinary answer such as "not found" switched these modules off for the rest
+  of the scan: `sfp_alienvault`, `sfp_greynoise`, `sfp_greynoise_community`,
+  `sfp_whatcms`. An unexpected answer did the same to `sfp_circllu`,
+  `sfp_duckduckgo`, `sfp_etherscan`, `sfp_googlemaps`, `sfp_onyphe`,
+  `sfp_phishtank`, `sfp_ripe`, `sfp_seon`, `sfp_snov`, `sfp_sociallinks`,
+  `sfp_spur`, `sfp_stackoverflow`, `sfp_stevenblack_hosts` and `sfp_twilio`.
+- `sfp_etherscan` uses version 2 of the API. Version 1 has been shut down.
+- `sfp_stackoverflow` finds IP addresses, sends its API key, and needs two
+  requests per search instead of one for every result.
+- `sfp_phishtank` reported hosts whose name is part of a listed name, such as
+  `t.co` for `reddit.com`.
+- `sfp_googlemaps` never reported coordinates.
+- `sfp_onyphe` missed host names of records that share a location, and went on
+  after its API key was rejected.
+- `sfp_greynoise` skipped the rest of a netblock after one old record.
+- `sfp_securitytrails` reported hosts repeatedly and could lose the first page
+  of results.
+- `sfp_hackertarget` went on after its quota was used up, and reported error
+  messages as DNS records.
+- `sfp_customfeed` ignored feeds with Windows line endings, never downloaded a
+  feed again with a cache period of 0, and kept using the old feed after its URL
+  was changed.
+- The cache period of 11 blocklist modules, the list choices of `sfp_abusech` and
+  the generic TLD option of `sfp_countryname` had no effect.
+- 21 modules did not declare every event type that they report, so selecting
+  modules by event type (`-t`, "By Required Data") missed them.
+
 ## 0.3.1 (2026-12-24)
 
 ### Security

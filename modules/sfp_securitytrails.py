@@ -82,8 +82,7 @@ class sfp_securitytrails(SpiderFootPlugin):
 
     # What events is this module interested in for input
     def watchedEvents(self):
-        return ["IP_ADDRESS", "IPV6_ADDRESS", "DOMAIN_NAME",
-                "EMAILADDR", "NETBLOCK_OWNER"]
+        return ["IP_ADDRESS", "IPV6_ADDRESS", "DOMAIN_NAME", "EMAILADDR"]
 
     # What events this module produces
     def producedEvents(self):
@@ -126,21 +125,13 @@ class sfp_securitytrails(SpiderFootPlugin):
             if querytype == "domain":
                 return info.get('subdomains')
 
-            if info.get("record_count", 0) > 100:
-                if len(info.get('records', [])) >= 100:
-                    # Avoid throttling
-                    time.sleep(1)
-                    if accum:
-                        accum.extend(info.get('records'))
-                    else:
-                        accum = info.get('records')
-                    return self.query(qry, querytype, page + 1, accum)
-
-                # We are at the last page
-                accum.extend(info.get('records', []))
-                return accum
-
-            return info.get('records', [])
+            records = info.get('records') or []
+            accum = (accum or []) + records
+            if len(records) >= 100 and info.get("record_count", 0) > len(accum):
+                # Avoid throttling
+                time.sleep(1)
+                return self.query(qry, querytype, page + 1, accum)
+            return accum
         except Exception as e:
             self.error("Error processing JSON response from SecurityTrails: " + str(e))
             return None
@@ -168,7 +159,7 @@ class sfp_securitytrails(SpiderFootPlugin):
 
         self.results[eventData] = True
 
-        if eventName in ["IP_ADDRESS", "IPV6_ADDRESS", "NETLBLOCK_OWNER"]:
+        if eventName in ["IP_ADDRESS", "IPV6_ADDRESS"]:
             ip = eventData
             rec = self.query(ip, "ipv4")
             myres = list()
@@ -197,10 +188,11 @@ class sfp_securitytrails(SpiderFootPlugin):
                                 self.debug("Skipping " + h + " because it is on the same domain.")
                                 continue
 
-                        if h not in myres and h != ip:
-                            if self.opts['verify'] and not self.sf.validateIP(h, ip):
-                                self.debug("Host " + h + " no longer resolves to our IP.")
-                                continue
+                        if h.lower() in myres or h == ip:
+                            continue
+                        if self.opts['verify'] and not self.sf.validateIP(h, ip):
+                            self.debug("Host " + h + " no longer resolves to our IP.")
+                            continue
                         myres.append(h.lower())
                         e = SpiderFootEvent("CO_HOSTED_SITE", h, self.__name__, event)
                         self.notifyListeners(e)
